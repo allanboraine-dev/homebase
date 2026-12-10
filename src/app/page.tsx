@@ -47,6 +47,7 @@ import { PulseSafetyTab } from "@/components/PulseSafetyTab";
 import { DinnerSwipeTab } from "@/components/DinnerSwipeTab";
 import { TableLockTab } from "@/components/TableLockTab";
 import { GameNightTab } from "@/components/GameNightTab";
+import { LandingFamilyScene } from "@/components/LandingFamilyScene";
 import { SoundControls } from "@/components/SoundControls";
 
 type TabId = "pulse" | "dinner" | "table_lock" | "game_night";
@@ -177,6 +178,9 @@ export default function HomeBasePage() {
 
   // Toast
   const [toast, setToast] = useState<string | null>(null);
+  const [themePlaying, setThemePlaying] = useState(false);
+  const [themeError, setThemeError] = useState<string | null>(null);
+  const themeTimeoutRef = useRef<number | null>(null);
 
   const applyNavigation = useCallback((navigation: NavigationState) => {
     navigationRef.current = navigation;
@@ -349,6 +353,43 @@ export default function HomeBasePage() {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
+
+  const handlePlayWelcomeTheme = async () => {
+    setThemeError(null);
+    try {
+      const started = await soundEngine.playWelcomeTheme();
+      if (!started) {
+        setThemePlaying(false);
+        setThemeError(
+          "Audio is unavailable in this browser. Check your device volume."
+        );
+        return;
+      }
+
+      setThemePlaying(true);
+      if (themeTimeoutRef.current !== null) {
+        window.clearTimeout(themeTimeoutRef.current);
+      }
+      themeTimeoutRef.current = window.setTimeout(() => {
+        setThemePlaying(false);
+        themeTimeoutRef.current = null;
+      }, 5200);
+    } catch {
+      setThemePlaying(false);
+      setThemeError(
+        "The melody could not start. Check browser audio permissions and device volume."
+      );
+    }
+  };
+
+  useEffect(
+    () => () => {
+      if (themeTimeoutRef.current !== null) {
+        window.clearTimeout(themeTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     const inviteCode = new URLSearchParams(window.location.search).get("invite");
@@ -726,6 +767,8 @@ export default function HomeBasePage() {
               </p>
             </div>
 
+            <LandingFamilyScene />
+
             {/* Fun Interactive App Pill Strip */}
             <div className="grid grid-cols-4 gap-1.5 pt-2">
               <div className="landing-feature rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
@@ -747,12 +790,18 @@ export default function HomeBasePage() {
             </div>
             <button
               type="button"
-              onClick={() => soundEngine.playWelcomeTheme()}
+              onClick={handlePlayWelcomeTheme}
+              disabled={themePlaying}
               className="mx-auto inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <Music2 className="h-4 w-4 text-amber-300" />
-              Hear the HomeBase melody
+              {themePlaying ? "Playing HomeBase melody..." : "Play HomeBase melody"}
             </button>
+            {themeError && (
+              <p role="alert" className="text-xs font-medium text-amber-100">
+                {themeError}
+              </p>
+            )}
           </div>
 
           {/* Mobile App Action Body */}

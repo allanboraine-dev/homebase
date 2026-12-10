@@ -110,29 +110,32 @@ class SoundEngine {
     });
   }
 
-  playWelcomeTheme() {
-    const ctx = this.getEffectsContext();
-    if (!ctx) return;
+  async playWelcomeTheme(): Promise<boolean> {
+    const ctx = this.getContext();
+    if (!ctx) return false;
+    if (ctx.state !== "running") await ctx.resume();
+    if (ctx.state !== "running") return false;
 
     const now = ctx.currentTime;
     const notes = [
-      523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 587.33, 783.99, 880,
-      1046.5,
+      392, 523.25, 659.25, 783.99, 659.25, 523.25, 440, 523.25, 587.33,
+      659.25, 523.25, 440, 392, 523.25, 659.25, 783.99,
     ];
     notes.forEach((frequency, index) => {
-      const start = now + index * 0.22;
+      const start = now + index * 0.32;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "triangle";
       osc.frequency.setValueAtTime(frequency, start);
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.07, start + 0.035);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.29);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.21);
+      osc.stop(start + 0.3);
     });
+    return true;
   }
 
   playBuzzer() {
