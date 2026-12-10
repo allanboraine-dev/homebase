@@ -379,43 +379,71 @@ export default function HomeBasePage() {
 
   if (!isLaunched) {
     return (
-      <main className="min-h-screen bg-[#EFF6FF] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-blue-100 shadow-xl p-6 space-y-5 text-center">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#1D4ED8] flex items-center justify-center shadow-md">
-            <ShieldCheck className="w-9 h-9 text-white" />
+      <main className="min-h-screen relative overflow-hidden bg-gradient-to-br from-[#090E1A] via-[#0F2454] to-[#1D4ED8] text-white flex items-center justify-center p-4 sm:p-8">
+        {/* Ambient background glow */}
+        <div className="pointer-events-none absolute -top-28 -left-24 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -right-24 w-96 h-96 rounded-full bg-amber-400/15 blur-3xl" />
+
+        <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left: Simple & Strong Hero */}
+          <div className="lg:col-span-7 space-y-5 text-left">
+            <div className="space-y-2.5">
+              <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.08]">
+                Safe by day.
+                <span className="block bg-gradient-to-r from-sky-300 via-blue-200 to-amber-300 bg-clip-text text-transparent">
+                  Together by night.
+                </span>
+              </h1>
+              <p className="text-sm sm:text-base text-blue-100/85 max-w-lg leading-relaxed">
+                1-tap arrival pulses and silent SOS while everyone is out—dinner
+                voting, Table Lock, and Game Night when you&apos;re home.
+              </p>
+            </div>
+
+            <div className="rounded-3xl overflow-hidden border border-white/20 shadow-2xl aspect-[16/9] bg-slate-900">
+              <img
+                src="/images/hero-family-evening.jpg"
+                alt="South African family at home"
+                className="w-full h-full object-cover"
+              />
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
-              HomeBase
-            </h1>
-            <p className="text-sm font-semibold text-[#1D4ED8]">
-              Safe by day. Together by night.
-            </p>
-            <p className="text-xs text-[#475569]">
-              Family Safety, Ritual &amp; Game Console PWA • Boraine Tech (Pty)
-              Ltd
-            </p>
-          </div>
+          {/* Right: Action Console */}
+          <div className="lg:col-span-5">
+            <div className="w-full bg-white text-[#0F172A] rounded-3xl border border-blue-100/80 shadow-2xl p-6 space-y-5 text-center">
+              <div className="flex items-center justify-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#1D4ED8] flex items-center justify-center shadow-md">
+                  <ShieldCheck className="w-7 h-7 text-white" />
+                </div>
+                <div className="text-left">
+                  <h2 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
+                    HomeBase
+                  </h2>
+                  <p className="text-xs text-[#475569] font-medium">
+                    Boraine Tech (Pty) Ltd
+                  </p>
+                </div>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => setIsLaunched(true)}
-            className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]"
-          >
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>
-              Launch Instant Demo Family (The Van Der Merwe / Boraine Household)
-            </span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setIsLaunched(true)}
+                className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>
+                  Launch Instant Demo Family (The Pandor / Boraine Household)
+                </span>
+              </button>
 
-          <div className="relative flex py-1 items-center">
-            <div className="flex-grow border-t border-slate-200" />
-            <span className="flex-shrink mx-3 text-[11px] font-semibold text-[#475569] uppercase">
-              or
-            </span>
-            <div className="flex-grow border-t border-slate-200" />
-          </div>
+              <div className="relative flex py-1 items-center">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="flex-shrink mx-3 text-[11px] font-semibold text-[#475569] uppercase">
+                  or
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
+              </div>
 
           {!showRegister && !showJoin ? (
             <div className="space-y-2.5">
@@ -556,6 +584,8 @@ export default function HomeBasePage() {
           <div className="pt-2 border-t border-slate-100 text-xs text-[#475569]">
             Pre-populated with Kimberley, SA family status, ICE medical cards,
             Mzansi dinner deck, and 4 offline-ready family games.
+          </div>
+            </div>
           </div>
         </div>
       </main>

@@ -9,7 +9,7 @@ import type {
 
 export const DEMO_HOUSEHOLD: Household = {
   id: "11111111-1111-1111-1111-111111111111",
-  name: "The Van Der Merwe / Boraine Household",
+  name: "The Pandor / Boraine Household",
   invite_code: "KBY402",
   table_lock_streak: 4,
   created_at: new Date(Date.now() - 86400000 * 14).toISOString(),
