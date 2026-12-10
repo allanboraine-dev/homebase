@@ -229,3 +229,33 @@ export async function saveDinnerVoteInSupabase(
     { onConflict: "dinner_option_id,member_id" }
   );
 }
+
+export async function fetchTodayPulses(householdId: string) {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const db = supabase as any;
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await db
+    .from("daily_pulses")
+    .select("*")
+    .eq("household_id", householdId)
+    .eq("pulse_date", today);
+  return data || [];
+}
+
+export async function saveDailyPulseInSupabase(params: {
+  householdId: string;
+  memberId: string;
+  question: string;
+  answer: string;
+}) {
+  if (!isSupabaseConfigured || !supabase) return;
+  const db = supabase as any;
+  const today = new Date().toISOString().slice(0, 10);
+  await db.from("daily_pulses").insert({
+    household_id: params.householdId,
+    member_id: params.memberId,
+    question: params.question,
+    answer: params.answer,
+    pulse_date: today,
+  });
+}

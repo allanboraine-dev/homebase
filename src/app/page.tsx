@@ -23,6 +23,7 @@ import {
   createDinnerOptionInSupabase,
   createHouseholdInSupabase,
   joinHouseholdByInviteCode,
+  saveDailyPulseInSupabase,
   saveDinnerVoteInSupabase,
   syncMemberStatus,
 } from "@/lib/household-service";
@@ -230,6 +231,14 @@ export default function HomeBasePage() {
     ]);
     soundEngine.playSuccess();
     showToast("Daily Pulse answer saved!");
+    if (!household.id.startsWith("hh-") && !household.id.startsWith("demo-")) {
+      void saveDailyPulseInSupabase({
+        householdId: household.id,
+        memberId: activeMember.id,
+        question,
+        answer,
+      });
+    }
   };
 
   const handleCompleteTableLock = (reward: string) => {

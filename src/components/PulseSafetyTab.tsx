@@ -34,6 +34,7 @@ export function PulseSafetyTab({
   onSubmitDailyPulse,
 }: PulseSafetyTabProps) {
   const [answerText, setAnswerText] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
   const [forceReveal, setForceReveal] = useState(false);
 
   const dayIndex = Math.floor(Date.now() / 86_400_000) % DAILY_PULSE_QUESTIONS.length;
@@ -47,6 +48,7 @@ export function PulseSafetyTab({
     if (!answerText.trim()) return;
     onSubmitDailyPulse(todayQuestion, answerText.trim());
     setAnswerText("");
+    setIsEditing(false);
   };
 
   return (
@@ -161,7 +163,7 @@ export function PulseSafetyTab({
           </p>
         </div>
 
-        {!myPulse ? (
+        {!myPulse || isEditing ? (
           <form onSubmit={handleSubmit} className="flex gap-2">
             <input
               type="text"
@@ -179,10 +181,24 @@ export function PulseSafetyTab({
             </button>
           </form>
         ) : (
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#10B981] bg-emerald-50 px-3 py-2 rounded-xl">
-            <CheckCircle2 className="w-4 h-4" />
-            You answered!{" "}
-            {!isRevealed && "Answers unlock when everyone submits."}
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#10B981] bg-emerald-50 px-3 py-2 rounded-xl">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                You answered!{" "}
+                {!isRevealed && "Answers unlock when everyone submits."}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAnswerText(myPulse.answer);
+                setIsEditing(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[#0F172A] hover:bg-emerald-100 text-[11px] font-bold shrink-0"
+            >
+              Change Answer
+            </button>
           </div>
         )}
 
