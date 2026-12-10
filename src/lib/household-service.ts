@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import type { Household, HouseholdMember } from "@/types/supabase";
+import type { DinnerOption, DinnerVote, Household, HouseholdMember } from "@/types/supabase";
 
 export async function ensureAuthSession(): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) return null;
@@ -173,4 +173,59 @@ export async function syncMemberStatus(
       updated_at: new Date().toISOString(),
     })
     .eq("id", memberId);
+}
+
+export async function fetchDinnerOptions(householdId: string): Promise<DinnerOption[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const db = supabase as any;
+  const { data } = await db
+    .from("dinner_options")
+    .select("*")
+    .eq("household_id", householdId)
+    .order("vote_date", { ascending: true });
+  return (data as DinnerOption[]) || [];
+}
+
+export async function createDinnerOptionInSupabase(params: {
+  householdId: string;
+  title: string;
+  prepTimeMins: number;
+  tags: string[];
+  ingredients: string[];
+}): Promise<DinnerOption | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const db = supabase as any;
+  const { data, error } = await db
+    .from("dinner_options")
+    .insert({
+      household_id: params.householdId,
+      title: params.title.trim(),
+      prep_time_mins: params.prepTimeMins,
+      tags: params.tags,
+      ingredients: params.ingredients,
+    })
+    .select()
+    .single();
+  if (error) {
+    console.warn("Failed to save dinner option:", error.message);
+    return null;
+  }
+  return data as DinnerOption;
+}
+
+export async function saveDinnerVoteInSupabase(
+  dinnerOptionId: string,
+  memberId: string,
+  vote: "yes" | "no"
+) {
+  if (!isSupabaseConfigured || !supabase) return;
+  const db = supabase as any;
+  await db.from("dinner_votes").upsert(
+    {
+      dinner_option_id: dinnerOptionId,
+      member_id: memberId,
+      vote,
+    },
+    { onConflict: "dinner_option_id,member_id" }
+  );
 }

@@ -20,8 +20,10 @@ import {
 import { soundEngine } from "@/lib/sound";
 import { supabase } from "@/lib/supabase";
 import {
+  createDinnerOptionInSupabase,
   createHouseholdInSupabase,
   joinHouseholdByInviteCode,
+  saveDinnerVoteInSupabase,
   syncMemberStatus,
 } from "@/lib/household-service";
 import type {
@@ -69,7 +71,7 @@ export default function HomeBasePage() {
     useState("053 831 0000");
 
   // Dinner & Groceries
-  const [dinnerOptions] = useState(DEMO_DINNER_OPTIONS);
+  const [dinnerOptions, setDinnerOptions] = useState(DEMO_DINNER_OPTIONS);
   const [dinnerVotes, setDinnerVotes] =
     useState<DinnerVote[]>(DEMO_DINNER_VOTES);
   const [groceries, setGroceries] = useState<GroceryItem[]>(DEMO_GROCERIES);
@@ -602,6 +604,28 @@ export default function HomeBasePage() {
               onAddIngredientsToGrocery={handleAddIngredientsToGrocery}
               onToggleGrocery={handleToggleGrocery}
               onAddGroceryItem={handleAddGroceryItem}
+              onAddMeal={async (meal) => {
+                const isRealHousehold =
+                  !household.id.startsWith("hh-") &&
+                  !household.id.startsWith("demo-");
+                const saved = isRealHousehold
+                  ? await createDinnerOptionInSupabase({
+                      householdId: household.id,
+                      ...meal,
+                    })
+                  : null;
+                const newOption = saved ?? {
+                  id: `meal-${Date.now()}`,
+                  household_id: household.id,
+                  title: meal.title,
+                  prep_time_mins: meal.prepTimeMins,
+                  tags: meal.tags,
+                  ingredients: meal.ingredients,
+                  vote_date: new Date().toISOString().slice(0, 10),
+                };
+                setDinnerOptions((prev) => [newOption, ...prev]);
+                showToast(`Added "${meal.title}" to Dinner Swipe Deck!`);
+              }}
             />
           )}
           {activeTab === "table_lock" && (

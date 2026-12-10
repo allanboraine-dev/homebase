@@ -31,6 +31,12 @@ interface DinnerSwipeTabProps {
   onAddIngredientsToGrocery: (ingredients: string[]) => void;
   onToggleGrocery: (id: string) => void;
   onAddGroceryItem: (name: string) => void;
+  onAddMeal: (meal: {
+    title: string;
+    prepTimeMins: number;
+    tags: string[];
+    ingredients: string[];
+  }) => void;
 }
 
 export function DinnerSwipeTab({
@@ -43,9 +49,14 @@ export function DinnerSwipeTab({
   onAddIngredientsToGrocery,
   onToggleGrocery,
   onAddGroceryItem,
+  onAddMeal,
 }: DinnerSwipeTabProps) {
   const [newItem, setNewItem] = useState("");
   const [addedWinnerIngredients, setAddedWinnerIngredients] = useState(false);
+  const [showAddMeal, setShowAddMeal] = useState(false);
+  const [mealTitle, setMealTitle] = useState("");
+  const [mealPrepMins, setMealPrepMins] = useState("30");
+  const [mealIngredients, setMealIngredients] = useState("");
 
   // Determine unvoted options for activeMember
   const unvotedOptions = options.filter(
@@ -141,15 +152,93 @@ export function DinnerSwipeTab({
 
       {/* Swipeable Meal Card Stack */}
       <section className="bg-white rounded-3xl border border-blue-100 p-4 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
             <ChefHat className="w-5 h-5 text-[#1D4ED8]" />
             Dinner Swipe Deck
           </h2>
-          <span className="text-xs text-[#475569] font-medium">
-            {unvotedOptions.length} left for {activeMember.display_name}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#475569] font-medium">
+              {unvotedOptions.length} left
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowAddMeal((v) => !v)}
+              className="px-2.5 py-1 rounded-xl bg-[#EFF6FF] hover:bg-blue-100 text-[#1D4ED8] text-xs font-bold flex items-center gap-1 border border-blue-200"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Meal
+            </button>
+          </div>
         </div>
+
+        {showAddMeal && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!mealTitle.trim()) return;
+              onAddMeal({
+                title: mealTitle.trim(),
+                prepTimeMins: Math.max(5, Number(mealPrepMins) || 30),
+                tags: ["Family Plan"],
+                ingredients: mealIngredients
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              });
+              setMealTitle("");
+              setMealPrepMins("30");
+              setMealIngredients("");
+              setShowAddMeal(false);
+            }}
+            className="bg-[#EFF6FF]/60 p-3.5 rounded-2xl border border-blue-100 space-y-2.5"
+          >
+            <p className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
+              Add to Weekly Meal Plan
+            </p>
+            <input
+              type="text"
+              required
+              value={mealTitle}
+              onChange={(e) => setMealTitle(e.target.value)}
+              placeholder="Meal name (e.g. Chicken Biryani)"
+              className="w-full min-h-[40px] px-3 rounded-xl border border-slate-300 text-sm bg-white"
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="number"
+                min={5}
+                max={240}
+                value={mealPrepMins}
+                onChange={(e) => setMealPrepMins(e.target.value)}
+                placeholder="Mins"
+                className="min-h-[40px] px-3 rounded-xl border border-slate-300 text-sm bg-white"
+              />
+              <input
+                type="text"
+                value={mealIngredients}
+                onChange={(e) => setMealIngredients(e.target.value)}
+                placeholder="Ingredients (comma-separated)"
+                className="col-span-2 min-h-[40px] px-3 rounded-xl border border-slate-300 text-sm bg-white"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddMeal(false)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold"
+              >
+                Save Meal
+              </button>
+            </div>
+          </form>
+        )}
 
         {currentCard ? (
           <div className="rounded-3xl border border-blue-100 overflow-hidden bg-[#EFF6FF]/40">
