@@ -1,5 +1,11 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import type { DinnerOption, DinnerVote, Household, HouseholdMember } from "@/types/supabase";
+import type {
+  DinnerOption,
+  DinnerVote,
+  Household,
+  HouseholdMember,
+  HouseholdMemberProfile,
+} from "@/types/supabase";
 
 export async function ensureAuthSession(): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) return null;
@@ -25,7 +31,11 @@ export async function createHouseholdInSupabase(params: {
   familyName: string;
   memberName: string;
   role: "parent" | "kid" | "caregiver";
-  secondName?: string;
+  profile: HouseholdMemberProfile;
+  secondMember?: {
+    displayName: string;
+    profile: HouseholdMemberProfile;
+  } | null;
 }): Promise<{
   household: Household;
   members: HouseholdMember[];
@@ -38,7 +48,13 @@ export async function createHouseholdInSupabase(params: {
     p_family_name: params.familyName.trim(),
     p_display_name: params.memberName.trim(),
     p_role: params.role,
-    p_second_member_name: params.secondName?.trim() || null,
+    p_primary_profile: params.profile,
+    p_second_member: params.secondMember
+      ? {
+          display_name: params.secondMember.displayName.trim(),
+          profile: params.secondMember.profile,
+        }
+      : null,
   });
   if (error) throw new Error(`Could not create household: ${error.message}`);
   if (!data) throw new Error("Household creation returned no result.");
@@ -49,6 +65,7 @@ export async function joinHouseholdByInviteCode(params: {
   inviteCode: string;
   memberName: string;
   role: "parent" | "kid" | "caregiver";
+  profile: HouseholdMemberProfile;
 }): Promise<{
   household: Household;
   members: HouseholdMember[];
@@ -63,6 +80,7 @@ export async function joinHouseholdByInviteCode(params: {
     p_invite_code: params.inviteCode.trim().toUpperCase(),
     p_display_name: params.memberName.trim(),
     p_role: params.role,
+    p_profile: params.profile,
   });
   if (error) {
     if (error.message.includes("INVITE_CODE_NOT_FOUND")) {

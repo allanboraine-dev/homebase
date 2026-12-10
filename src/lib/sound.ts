@@ -2,6 +2,63 @@
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private effectsEnabled = true;
+  private musicEnabled = false;
+  private musicInterval: number | null = null;
+  private musicNoteIndex = 0;
+  private readonly musicNotes = [
+    261.63, 329.63, 392, 523.25, 392, 329.63, 293.66, 349.23, 440, 523.25,
+    440, 349.23,
+  ];
+
+  setEffectsEnabled(enabled: boolean) {
+    this.effectsEnabled = enabled;
+  }
+
+  setMusicEnabled(enabled: boolean): boolean {
+    if (!enabled) {
+      this.musicEnabled = false;
+      if (this.musicInterval !== null && typeof window !== "undefined") {
+        window.clearInterval(this.musicInterval);
+        this.musicInterval = null;
+      }
+      this.musicNoteIndex = 0;
+      return false;
+    }
+
+    if (typeof window === "undefined" || !this.getContext()) return false;
+    this.musicEnabled = true;
+    if (this.musicInterval === null) {
+      this.playMusicNote();
+      this.musicInterval = window.setInterval(() => this.playMusicNote(), 560);
+    }
+    return true;
+  }
+
+  private getEffectsContext(): AudioContext | null {
+    return this.effectsEnabled ? this.getContext() : null;
+  }
+
+  private playMusicNote() {
+    const ctx = this.getContext();
+    if (!ctx || !this.musicEnabled) return;
+
+    const now = ctx.currentTime;
+    const frequency =
+      this.musicNotes[this.musicNoteIndex % this.musicNotes.length];
+    this.musicNoteIndex += 1;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(frequency, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.025, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
 
   private getContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -21,7 +78,7 @@ class SoundEngine {
   }
 
   playTick() {
-    const ctx = this.getContext();
+    const ctx = this.getEffectsContext();
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -36,7 +93,7 @@ class SoundEngine {
   }
 
   playSuccess() {
-    const ctx = this.getContext();
+    const ctx = this.getEffectsContext();
     if (!ctx) return;
     const now = ctx.currentTime;
     [523.25, 659.25, 783.99].forEach((freq, i) => {
@@ -54,7 +111,7 @@ class SoundEngine {
   }
 
   playBuzzer() {
-    const ctx = this.getContext();
+    const ctx = this.getEffectsContext();
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -70,7 +127,7 @@ class SoundEngine {
   }
 
   playSkip() {
-    const ctx = this.getContext();
+    const ctx = this.getEffectsContext();
     if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -86,7 +143,7 @@ class SoundEngine {
   }
 
   playSosAlert() {
-    const ctx = this.getContext();
+    const ctx = this.getEffectsContext();
     if (!ctx) return;
     const now = ctx.currentTime;
     [0, 0.25, 0.5].forEach((offset) => {

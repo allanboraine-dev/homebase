@@ -32,11 +32,27 @@ export interface HouseholdMember {
   last_lng: number | null;
   medical_notes: string | null;
   updated_at: string;
-  // Optional UI-only ICE fields for demo/offline card
-  blood_type?: string;
-  allergies?: string;
-  medical_aid?: string;
-  phone?: string;
+  phone?: string | null;
+  email?: string | null;
+  allergies?: string | null;
+  blood_type?: string | null;
+  medical_aid?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  home_address?: string | null;
+}
+
+export interface HouseholdMemberProfile {
+  age_bracket: AgeBracket;
+  phone: string | null;
+  email: string | null;
+  allergies: string | null;
+  medical_notes: string | null;
+  blood_type: string | null;
+  medical_aid: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  home_address: string | null;
 }
 
 export interface SosAlert {
@@ -104,7 +120,11 @@ export interface Database {
           p_family_name: string;
           p_display_name: string;
           p_role: MemberRole;
-          p_second_member_name: string | null;
+          p_primary_profile: HouseholdMemberProfile;
+          p_second_member: {
+            display_name: string;
+            profile: HouseholdMemberProfile;
+          } | null;
         };
         Returns: {
           household: Household;
@@ -117,6 +137,7 @@ export interface Database {
           p_invite_code: string;
           p_display_name: string;
           p_role: MemberRole;
+          p_profile: HouseholdMemberProfile;
         };
         Returns: {
           household: Household;

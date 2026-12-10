@@ -236,14 +236,14 @@ export function HeaderAndStrip({
               </button>
             </div>
 
-            <div className="p-5 space-y-3 text-sm">
+            <div className="max-h-[75vh] overflow-y-auto p-5 space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-2xl bg-[#EFF6FF]">
                   <p className="text-[11px] font-semibold text-[#475569]">
                     Blood Type
                   </p>
                   <p className="text-base font-bold text-[#1D4ED8]">
-                    {selectedMember.blood_type || "O+"}
+                    {selectedMember.blood_type || "Not provided"}
                   </p>
                 </div>
                 <div className="p-3 rounded-2xl bg-[#EFF6FF]">
@@ -251,17 +251,23 @@ export function HeaderAndStrip({
                     Allergies
                   </p>
                   <p className="text-base font-bold text-[#0F172A]">
-                    {selectedMember.allergies || "None"}
+                    {selectedMember.allergies || "Not provided"}
                   </p>
                 </div>
               </div>
 
               <div className="p-3 rounded-2xl border border-slate-200">
                 <p className="text-[11px] font-semibold text-[#475569]">
-                  Medical Aid & Notes
+                  Medical Aid
                 </p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">
-                  {selectedMember.medical_aid || selectedMember.medical_notes}
+                  {selectedMember.medical_aid || "Not provided"}
+                </p>
+                <p className="mt-2 text-[11px] font-semibold text-[#475569]">
+                  Medical Notes
+                </p>
+                <p className="font-medium text-[#0F172A] mt-0.5">
+                  {selectedMember.medical_notes || "Not provided"}
                 </p>
               </div>
 
@@ -272,18 +278,64 @@ export function HeaderAndStrip({
                     Last Known Location
                   </p>
                   <p className="text-xs font-medium text-[#0F172A] truncate">
-                    {selectedMember.last_location_label || "Kimberley, SA"}
+                    {selectedMember.last_location_label || "Not provided"}
                   </p>
                 </div>
               </div>
 
-              <a
-                href={`tel:${selectedMember.phone || "+27825550101"}`}
-                className="w-full min-h-[44px] rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold flex items-center justify-center gap-2 transition"
-              >
-                <Phone className="w-4 h-4" />
-                Call {selectedMember.display_name}
-              </a>
+              {selectedMember.home_address && (
+                <div className="p-3 rounded-2xl border border-slate-200">
+                  <p className="text-[11px] font-semibold text-[#475569]">
+                    Home Address
+                  </p>
+                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                    {selectedMember.home_address}
+                  </p>
+                </div>
+              )}
+
+              {selectedMember.emergency_contact_name ||
+              selectedMember.emergency_contact_phone ? (
+                <div className="p-3 rounded-2xl border border-slate-200">
+                  <p className="text-[11px] font-semibold text-[#475569]">
+                    Emergency Contact
+                  </p>
+                  <p className="mt-0.5 font-semibold text-[#0F172A]">
+                    {selectedMember.emergency_contact_name || "Contact"}
+                  </p>
+                  {selectedMember.emergency_contact_phone && (
+                    <a
+                      href={`tel:${selectedMember.emergency_contact_phone}`}
+                      className="text-sm font-bold text-[#1D4ED8]"
+                    >
+                      {selectedMember.emergency_contact_phone}
+                    </a>
+                  )}
+                </div>
+              ) : null}
+
+              {selectedMember.phone ? (
+                <a
+                  href={`tel:${selectedMember.phone}`}
+                  className="w-full min-h-[44px] rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold flex items-center justify-center gap-2 transition"
+                >
+                  <Phone className="w-4 h-4" />
+                  Call {selectedMember.display_name}
+                </a>
+              ) : (
+                <p className="text-center text-xs text-[#64748B]">
+                  No phone number provided.
+                </p>
+              )}
+
+              {selectedMember.email && (
+                <a
+                  href={`mailto:${selectedMember.email}`}
+                  className="block text-center text-sm font-bold text-[#1D4ED8]"
+                >
+                  Email {selectedMember.display_name}
+                </a>
+              )}
             </div>
           </div>
         </div>

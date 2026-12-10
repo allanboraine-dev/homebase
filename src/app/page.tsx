@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   Gamepad2,
   Lock,
+  MessageCircle,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -28,11 +29,13 @@ import {
   syncMemberStatus,
 } from "@/lib/household-service";
 import type {
+  AgeBracket,
   DailyPulse,
   DinnerVote,
   GroceryItem,
   Household,
   HouseholdMember,
+  HouseholdMemberProfile,
 } from "@/types/supabase";
 import { HeaderAndStrip } from "@/components/HeaderAndStrip";
 import { SosOverlay } from "@/components/SosOverlay";
@@ -40,8 +43,62 @@ import { PulseSafetyTab } from "@/components/PulseSafetyTab";
 import { DinnerSwipeTab } from "@/components/DinnerSwipeTab";
 import { TableLockTab } from "@/components/TableLockTab";
 import { GameNightTab } from "@/components/GameNightTab";
+import { SoundControls } from "@/components/SoundControls";
 
 type TabId = "pulse" | "dinner" | "table_lock" | "game_night";
+
+type MemberProfileForm = Omit<
+  HouseholdMemberProfile,
+  | "phone"
+  | "email"
+  | "allergies"
+  | "medical_notes"
+  | "blood_type"
+  | "medical_aid"
+  | "emergency_contact_name"
+  | "emergency_contact_phone"
+  | "home_address"
+> & {
+  phone: string;
+  email: string;
+  allergies: string;
+  medical_notes: string;
+  blood_type: string;
+  medical_aid: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  home_address: string;
+};
+
+function createMemberProfileForm(ageBracket: AgeBracket): MemberProfileForm {
+  return {
+    age_bracket: ageBracket,
+    phone: "",
+    email: "",
+    allergies: "",
+    medical_notes: "",
+    blood_type: "",
+    medical_aid: "",
+    emergency_contact_name: "",
+    emergency_contact_phone: "",
+    home_address: "",
+  };
+}
+
+function toMemberProfile(profile: MemberProfileForm): HouseholdMemberProfile {
+  return {
+    age_bracket: profile.age_bracket,
+    phone: profile.phone.trim() || null,
+    email: profile.email.trim() || null,
+    allergies: profile.allergies.trim() || null,
+    medical_notes: profile.medical_notes.trim() || null,
+    blood_type: profile.blood_type.trim() || null,
+    medical_aid: profile.medical_aid.trim() || null,
+    emergency_contact_name: profile.emergency_contact_name.trim() || null,
+    emergency_contact_phone: profile.emergency_contact_phone.trim() || null,
+    home_address: profile.home_address.trim() || null,
+  };
+}
 
 export default function HomeBasePage() {
   const [isLaunched, setIsLaunched] = useState(false);
@@ -54,9 +111,24 @@ export default function HomeBasePage() {
   const [regMemberName, setRegMemberName] = useState("");
   const [regRole, setRegRole] = useState<"parent" | "kid" | "caregiver">("parent");
   const [regSecondName, setRegSecondName] = useState("");
+  const [regProfile, setRegProfile] = useState(() =>
+    createMemberProfileForm("adult")
+  );
+  const [regSecondProfile, setRegSecondProfile] = useState(() =>
+    createMemberProfileForm("kid")
+  );
   const [joinCode, setJoinCode] = useState("");
   const [joinName, setJoinName] = useState("");
   const [joinRole, setJoinRole] = useState<"parent" | "kid" | "caregiver">("kid");
+  const [joinProfile, setJoinProfile] = useState(() =>
+    createMemberProfileForm("kid")
+  );
+  const [inviteShare, setInviteShare] = useState<{
+    familyName: string;
+    inviteCode: string;
+    joinUrl: string;
+    whatsAppUrl: string;
+  } | null>(null);
 
   // Household & Family State
   const [household, setHousehold] = useState<Household>(DEMO_HOUSEHOLD);
@@ -88,6 +160,14 @@ export default function HomeBasePage() {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
+
+  useEffect(() => {
+    const inviteCode = new URLSearchParams(window.location.search).get("invite");
+    if (!inviteCode || !/^HB\d{4}$/i.test(inviteCode)) return;
+    setJoinCode(inviteCode.toUpperCase());
+    setShowJoin(true);
+    setShowRegister(false);
+  }, []);
 
   const activeMember =
     members.find((m) => m.id === activeMemberId) || members[0];
@@ -296,18 +376,34 @@ export default function HomeBasePage() {
         familyName: regFamilyName,
         memberName: regMemberName,
         role: regRole,
-        secondName: regSecondName,
+        profile: toMemberProfile(regProfile),
+        secondMember: regSecondName.trim()
+          ? {
+              displayName: regSecondName,
+              profile: toMemberProfile(regSecondProfile),
+            }
+          : null,
       });
       if (result) {
+        const joinUrl = new URL("/", window.location.origin);
+        joinUrl.searchParams.set("invite", result.household.invite_code);
+        const message = [
+          `Join ${result.household.name} on HomeBase!`,
+          `Invite code: ${result.household.invite_code}`,
+          `Open this link to join: ${joinUrl.toString()}`,
+        ].join("\n");
+        setInviteShare({
+          familyName: result.household.name,
+          inviteCode: result.household.invite_code,
+          joinUrl: joinUrl.toString(),
+          whatsAppUrl: `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`,
+        });
         setHousehold(result.household);
         setMembers(result.members);
         setActiveMemberId(result.activeMemberId);
         setDinnerVotes([]);
         setPulses([]);
         setIsLaunched(true);
-        showToast(
-          `Family "${result.household.name}" registered! Invite Code: ${result.household.invite_code}`
-        );
         return;
       }
 
@@ -326,17 +422,12 @@ export default function HomeBasePage() {
         user_id: null,
         display_name: regMemberName.trim(),
         role: regRole,
-        age_bracket: regRole === "kid" ? "kid" : "adult",
+        ...toMemberProfile(regProfile),
         current_status: "Home Safe",
         battery_level: 100,
         last_location_label: "Home",
         last_lat: -28.7383,
         last_lng: 24.7637,
-        medical_notes: "No known allergies",
-        blood_type: "O+",
-        allergies: "None",
-        medical_aid: "Update in profile",
-        phone: "+27 82 555 0100",
         updated_at: new Date().toISOString(),
       };
       const newMembers: HouseholdMember[] = [primaryMember];
@@ -346,7 +437,7 @@ export default function HomeBasePage() {
           id: `m-${Date.now()}-2`,
           display_name: regSecondName.trim(),
           role: "kid",
-          age_bracket: "kid",
+          ...toMemberProfile(regSecondProfile),
           battery_level: 92,
         });
       }
@@ -381,6 +472,7 @@ export default function HomeBasePage() {
         inviteCode: joinCode,
         memberName: joinName,
         role: joinRole,
+        profile: toMemberProfile(joinProfile),
       });
       setHousehold(result.household);
       setMembers(result.members);
@@ -398,10 +490,10 @@ export default function HomeBasePage() {
 
   if (!isLaunched) {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-[#1D4ED8] via-[#2563EB] to-[#EFF6FF] flex items-center justify-center p-4">
-        <div className="w-full max-w-[430px] bg-white rounded-[2.25rem] border-4 border-white/80 shadow-2xl overflow-hidden">
+      <main className="landing-page min-h-screen bg-gradient-to-b from-[#1D4ED8] via-[#2563EB] to-[#EFF6FF] flex items-center justify-center p-4">
+        <div className="landing-card w-full max-w-[430px] bg-white rounded-[2.25rem] border-4 border-white/80 shadow-2xl overflow-hidden">
           {/* Top Mobile-App Hero Header */}
-          <div className="bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#3B82F6] text-white px-6 pt-7 pb-6 text-center space-y-3">
+          <div className="landing-hero bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#3B82F6] text-white px-6 pt-7 pb-6 text-center space-y-3">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg">
               <ShieldCheck className="w-8 h-8 text-amber-300" />
             </div>
@@ -414,19 +506,19 @@ export default function HomeBasePage() {
 
             {/* Fun Interactive App Pill Strip */}
             <div className="grid grid-cols-4 gap-1.5 pt-2">
-              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+              <div className="landing-feature rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
                 <div className="text-base">📍</div>
                 <div className="text-[10px] font-bold text-white/95">Pulse</div>
               </div>
-              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+              <div className="landing-feature rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
                 <div className="text-base">🍔</div>
                 <div className="text-[10px] font-bold text-white/95">Dinner</div>
               </div>
-              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+              <div className="landing-feature rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
                 <div className="text-base">🔒</div>
                 <div className="text-[10px] font-bold text-white/95">Lock</div>
               </div>
-              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+              <div className="landing-feature rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
                 <div className="text-base">🎮</div>
                 <div className="text-[10px] font-bold text-white/95">Games</div>
               </div>
@@ -434,7 +526,7 @@ export default function HomeBasePage() {
           </div>
 
           {/* Mobile App Action Body */}
-          <div className="p-6 space-y-4 text-center bg-white">
+          <div className="landing-actions p-6 space-y-4 text-center bg-white">
             <button
               type="button"
               onClick={() => setIsLaunched(true)}
@@ -480,7 +572,7 @@ export default function HomeBasePage() {
           ) : showJoin ? (
             <form
               onSubmit={handleJoinFamily}
-              className="text-left space-y-3 bg-[#EFF6FF]/60 p-4 rounded-2xl border border-blue-100"
+              className="landing-form text-left space-y-3 bg-[#EFF6FF]/60 p-4 rounded-2xl border border-blue-100"
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
@@ -512,6 +604,7 @@ export default function HomeBasePage() {
                 <input
                   type="text"
                   required
+                  maxLength={100}
                   value={joinName}
                   onChange={(e) => setJoinName(e.target.value)}
                   placeholder="Your Name"
@@ -519,9 +612,20 @@ export default function HomeBasePage() {
                 />
                 <select
                   value={joinRole}
-                  onChange={(e) =>
-                    setJoinRole(e.target.value as "parent" | "kid" | "caregiver")
-                  }
+                  onChange={(e) => {
+                    const role = e.target.value as "parent" | "kid" | "caregiver";
+                    setJoinRole(role);
+                    setJoinProfile((profile) => ({
+                      ...profile,
+                      age_bracket:
+                        role === "kid"
+                          ? "kid"
+                          : profile.age_bracket === "kid"
+                            ? "adult"
+                            : profile.age_bracket,
+                    }));
+                  }}
+                  required
                   className="min-h-[42px] px-2 rounded-xl border border-slate-300 text-sm bg-white"
                 >
                   <option value="parent">Parent</option>
@@ -529,6 +633,11 @@ export default function HomeBasePage() {
                   <option value="caregiver">Caregiver</option>
                 </select>
               </div>
+              <MemberDetailsFields
+                label="Your"
+                profile={joinProfile}
+                onChange={setJoinProfile}
+              />
               <button
                 type="submit"
                 disabled={authLoading}
@@ -540,7 +649,7 @@ export default function HomeBasePage() {
           ) : (
             <form
               onSubmit={handleRegisterFamily}
-              className="text-left space-y-3 bg-[#EFF6FF]/60 p-4 rounded-2xl border border-blue-100"
+              className="landing-form text-left space-y-3 bg-[#EFF6FF]/60 p-4 rounded-2xl border border-blue-100"
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
@@ -568,6 +677,7 @@ export default function HomeBasePage() {
               <input
                 type="text"
                 required
+                maxLength={100}
                 value={regFamilyName}
                 onChange={(e) => setRegFamilyName(e.target.value)}
                 placeholder="Family Name (e.g. The Jacobs Family)"
@@ -577,6 +687,7 @@ export default function HomeBasePage() {
                 <input
                   type="text"
                   required
+                  maxLength={100}
                   value={regMemberName}
                   onChange={(e) => setRegMemberName(e.target.value)}
                   placeholder="Your Name"
@@ -584,9 +695,20 @@ export default function HomeBasePage() {
                 />
                 <select
                   value={regRole}
-                  onChange={(e) =>
-                    setRegRole(e.target.value as "parent" | "kid" | "caregiver")
-                  }
+                  onChange={(e) => {
+                    const role = e.target.value as "parent" | "kid" | "caregiver";
+                    setRegRole(role);
+                    setRegProfile((profile) => ({
+                      ...profile,
+                      age_bracket:
+                        role === "kid"
+                          ? "kid"
+                          : profile.age_bracket === "kid"
+                            ? "adult"
+                            : profile.age_bracket,
+                    }));
+                  }}
+                  required
                   className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 text-sm bg-white"
                 >
                   <option value="parent">Parent</option>
@@ -594,13 +716,26 @@ export default function HomeBasePage() {
                   <option value="kid">Kid</option>
                 </select>
               </div>
+              <MemberDetailsFields
+                label="Your"
+                profile={regProfile}
+                onChange={setRegProfile}
+              />
               <input
                 type="text"
                 value={regSecondName}
                 onChange={(e) => setRegSecondName(e.target.value)}
+                maxLength={100}
                 placeholder="Add 2nd Family Member (optional)"
                 className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 text-sm bg-white"
               />
+              {regSecondName.trim() && (
+                <MemberDetailsFields
+                  label={`${regSecondName.trim()}'s`}
+                  profile={regSecondProfile}
+                  onChange={setRegSecondProfile}
+                />
+              )}
               <button
                 type="submit"
                 disabled={authLoading}
@@ -632,6 +767,7 @@ export default function HomeBasePage() {
           onTriggerSos={handleTriggerSos}
           sosActive={sosActive}
         />
+        <SoundControls />
 
         {/* Toast */}
         {toast && (
@@ -745,7 +881,67 @@ export default function HomeBasePage() {
           armedResponseNumber={armedResponseNumber}
           onChangeArmedResponse={setArmedResponseNumber}
         />
+
       </div>
+
+      {inviteShare && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invite-share-title"
+            className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="invite-share-title"
+                  className="text-lg font-black text-[#0F172A]"
+                >
+                  Invite your family
+                </h2>
+                <p className="mt-1 text-sm text-[#475569]">
+                  Choose family members in WhatsApp, then tap Send.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInviteShare(null)}
+                aria-label="Close invite dialog"
+                className="min-h-[40px] px-3 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
+              >
+                Later
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-blue-100 bg-[#EFF6FF] p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#1D4ED8]">
+                {inviteShare.familyName} invite code
+              </p>
+              <p className="mt-1 text-2xl font-black tracking-[0.2em] text-[#0F172A]">
+                {inviteShare.inviteCode}
+              </p>
+              <p className="mt-2 break-all text-xs text-[#475569]">
+                {inviteShare.joinUrl}
+              </p>
+            </div>
+
+            <a
+              href={inviteShare.whatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#1FB85A]"
+            >
+              <MessageCircle className="h-5 w-5" />
+              Share invite on WhatsApp
+            </a>
+            <p className="text-center text-[11px] text-[#64748B]">
+              WhatsApp opens with the code and join link ready. You choose
+              recipients and send the message.
+            </p>
+          </section>
+        </div>
+      )}
 
       {/* Desktop Side-Panel: Simulate Second Family Member */}
       <aside className="hidden lg:block w-80 shrink-0">
@@ -805,6 +1001,164 @@ export default function HomeBasePage() {
         </div>
       </aside>
     </div>
+  );
+}
+
+function MemberDetailsFields({
+  profile,
+  onChange,
+  label,
+}: {
+  profile: MemberProfileForm;
+  onChange: React.Dispatch<React.SetStateAction<MemberProfileForm>>;
+  label: string;
+}) {
+  const update = (field: keyof MemberProfileForm, value: string) => {
+    onChange((current) => ({ ...current, [field]: value }));
+  };
+
+  return (
+    <details className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+      <summary className="cursor-pointer text-xs font-bold text-[#1D4ED8]">
+        {label} — optional profile and safety details
+      </summary>
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+        Share only what you choose. These details are visible to members of
+        your household.
+      </p>
+      <div className="mt-3 space-y-2.5">
+        <label className="block text-xs font-semibold text-slate-700">
+          Age group
+          <select
+            value={profile.age_bracket}
+            onChange={(event) => update("age_bracket", event.target.value)}
+            className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+          >
+            <option value="kid">Child</option>
+            <option value="teen">Teen</option>
+            <option value="adult">Adult</option>
+          </select>
+        </label>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block text-xs font-semibold text-slate-700">
+            Phone
+            <input
+              type="tel"
+              maxLength={32}
+              autoComplete="tel"
+              value={profile.phone}
+              onChange={(event) => update("phone", event.target.value)}
+              placeholder="+27..."
+              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-700">
+            Email
+            <input
+              type="email"
+              maxLength={254}
+              autoComplete="email"
+              value={profile.email}
+              onChange={(event) => update("email", event.target.value)}
+              placeholder="name@example.com"
+              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          </label>
+        </div>
+
+        <label className="block text-xs font-semibold text-slate-700">
+          Allergies
+          <input
+            type="text"
+            maxLength={2000}
+            value={profile.allergies}
+            onChange={(event) => update("allergies", event.target.value)}
+            placeholder="Optional"
+            className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-3 text-sm"
+          />
+        </label>
+        <label className="block text-xs font-semibold text-slate-700">
+          Other medical notes
+          <textarea
+            maxLength={2000}
+            rows={2}
+            value={profile.medical_notes}
+            onChange={(event) => update("medical_notes", event.target.value)}
+            placeholder="Optional information responders should know"
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+        </label>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block text-xs font-semibold text-slate-700">
+            Blood type
+            <input
+              type="text"
+              maxLength={50}
+              value={profile.blood_type}
+              onChange={(event) => update("blood_type", event.target.value)}
+              placeholder="Optional"
+              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-700">
+            Medical aid / plan
+            <input
+              type="text"
+              maxLength={100}
+              value={profile.medical_aid}
+              onChange={(event) => update("medical_aid", event.target.value)}
+              placeholder="Optional"
+              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block text-xs font-semibold text-slate-700">
+            Emergency contact
+            <input
+              type="text"
+              maxLength={100}
+              autoComplete="off"
+              value={profile.emergency_contact_name}
+              onChange={(event) =>
+                update("emergency_contact_name", event.target.value)
+              }
+              placeholder="Contact name"
+              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-700">
+            Contact phone
+            <input
+              type="tel"
+              maxLength={32}
+              value={profile.emergency_contact_phone}
+              onChange={(event) =>
+                update("emergency_contact_phone", event.target.value)
+              }
+              placeholder="Phone number"
+              className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-300 px-2 text-sm"
+            />
+          </label>
+        </div>
+
+        <label className="block text-xs font-semibold text-slate-700">
+          Home address
+          <textarea
+            maxLength={500}
+            rows={2}
+            autoComplete="street-address"
+            value={profile.home_address}
+            onChange={(event) => update("home_address", event.target.value)}
+            placeholder="Optional"
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+        </label>
+      </div>
+    </details>
   );
 }
 
