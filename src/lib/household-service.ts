@@ -3,21 +3,22 @@ import type { DinnerOption, DinnerVote, Household, HouseholdMember } from "@/typ
 
 export async function ensureAuthSession(): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) return null;
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData.session?.user?.id) {
-      return sessionData.session.user.id;
-    }
-    const { data: anonData, error } = await supabase.auth.signInAnonymously();
-    if (error) {
-      console.warn("Anonymous auth unavailable:", error.message);
-      return null;
-    }
-    return anonData.user?.id ?? null;
-  } catch (err) {
-    console.warn("Auth session check failed:", err);
-    return null;
+  const { data: sessionData, error: sessionError } =
+    await supabase.auth.getSession();
+  if (sessionError) {
+    throw new Error(`Could not check the sign-in session: ${sessionError.message}`);
   }
+
+  if (sessionData.session?.user.id) return sessionData.session.user.id;
+
+  const { data: anonData, error } = await supabase.auth.signInAnonymously();
+  if (error) {
+    throw new Error(`Could not sign in: ${error.message}`);
+  }
+  if (!anonData.user?.id) {
+    throw new Error("Sign-in completed without a user session. Please try again.");
+  }
+  return anonData.user.id;
 }
 
 export async function createHouseholdInSupabase(params: {
@@ -32,66 +33,16 @@ export async function createHouseholdInSupabase(params: {
 } | null> {
   if (!isSupabaseConfigured || !supabase) return null;
 
-  const db = supabase as any;
-  const userId = await ensureAuthSession();
-  const inviteCode = `HB${Math.floor(1000 + Math.random() * 9000)}`;
-
-  const { data: household, error: hErr } = await db
-    .from("households")
-    .insert({
-      name: params.familyName.trim(),
-      invite_code: inviteCode,
-      table_lock_streak: 1,
-    })
-    .select()
-    .single();
-
-  if (hErr || !household) {
-    throw new Error(hErr?.message || "Failed to create household");
-  }
-
-  const membersToInsert = [
-    {
-      household_id: household.id,
-      user_id: userId,
-      display_name: params.memberName.trim(),
-      role: params.role,
-      age_bracket: params.role === "kid" ? ("kid" as const) : ("adult" as const),
-      current_status: "Home Safe",
-      battery_level: 100,
-      last_location_label: "Home",
-      medical_notes: "Blood: Update in profile | Allergies: None listed",
-    },
-  ];
-
-  if (params.secondName?.trim()) {
-    membersToInsert.push({
-      household_id: household.id,
-      user_id: null,
-      display_name: params.secondName.trim(),
-      role: "kid",
-      age_bracket: "kid",
-      current_status: "Home Safe",
-      battery_level: 95,
-      last_location_label: "Home",
-      medical_notes: "Blood: Update in profile | Allergies: None listed",
-    });
-  }
-
-  const { data: insertedMembers, error: mErr } = await db
-    .from("household_members")
-    .insert(membersToInsert)
-    .select();
-
-  if (mErr || !insertedMembers || insertedMembers.length === 0) {
-    throw new Error(mErr?.message || "Failed to add household members");
-  }
-
-  return {
-    household,
-    members: insertedMembers,
-    activeMemberId: insertedMembers[0].id,
-  };
+  await ensureAuthSession();
+  const { data, error } = await supabase.rpc("create_household_for_member", {
+    p_family_name: params.familyName.trim(),
+    p_display_name: params.memberName.trim(),
+    p_role: params.role,
+    p_second_member_name: params.secondName?.trim() || null,
+  });
+  if (error) throw new Error(`Could not create household: ${error.message}`);
+  if (!data) throw new Error("Household creation returned no result.");
+  return data;
 }
 
 export async function joinHouseholdByInviteCode(params: {
@@ -107,51 +58,20 @@ export async function joinHouseholdByInviteCode(params: {
     throw new Error("Supabase is not configured.");
   }
 
-  const db = supabase as any;
-  const userId = await ensureAuthSession();
-  const normalizedCode = params.inviteCode.trim().toUpperCase();
-
-  const { data: household, error: hErr } = await db
-    .from("households")
-    .select("*")
-    .eq("invite_code", normalizedCode)
-    .single();
-
-  if (hErr || !household) {
-    throw new Error("Invite code not found. Check the code and try again.");
+  await ensureAuthSession();
+  const { data, error } = await supabase.rpc("join_household_by_invite_code", {
+    p_invite_code: params.inviteCode.trim().toUpperCase(),
+    p_display_name: params.memberName.trim(),
+    p_role: params.role,
+  });
+  if (error) {
+    if (error.message.includes("INVITE_CODE_NOT_FOUND")) {
+      throw new Error("Invite code not found. Check the code and try again.");
+    }
+    throw new Error(`Could not join household: ${error.message}`);
   }
-
-  const { data: newMember, error: mErr } = await db
-    .from("household_members")
-    .insert({
-      household_id: household.id,
-      user_id: userId,
-      display_name: params.memberName.trim(),
-      role: params.role,
-      age_bracket: params.role === "kid" ? "kid" : "adult",
-      current_status: "Home Safe",
-      battery_level: 100,
-      last_location_label: "Home",
-      medical_notes: "Blood: Update in profile | Allergies: None listed",
-    })
-    .select()
-    .single();
-
-  if (mErr || !newMember) {
-    throw new Error(mErr?.message || "Failed to join household.");
-  }
-
-  const { data: allMembers } = await db
-    .from("household_members")
-    .select("*")
-    .eq("household_id", household.id)
-    .order("updated_at", { ascending: true });
-
-  return {
-    household,
-    members: allMembers && allMembers.length > 0 ? allMembers : [newMember],
-    activeMemberId: newMember.id,
-  };
+  if (!data) throw new Error("Joining the household returned no result.");
+  return data;
 }
 
 export async function syncMemberStatus(

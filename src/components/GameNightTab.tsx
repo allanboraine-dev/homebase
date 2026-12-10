@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -17,7 +17,6 @@ import type {
   DailyPulse,
   DinnerOption,
   DinnerVote,
-  GameMode,
   GameType,
   HouseholdMember,
 } from "@/types/supabase";
@@ -47,8 +46,6 @@ export function GameNightTab({
   powerUps,
   onConsumePowerUp,
 }: GameNightTabProps) {
-  const [mode, setMode] = useState<GameMode>("pass_and_play");
-  const [roomPin] = useState("4029");
   const [activeGame, setActiveGame] = useState<GameType | null>(null);
 
   if (activeGame === "30_seconds") {
@@ -95,55 +92,32 @@ export function GameNightTab({
               Family Game Night Console
             </h2>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold">
-            PIN: {roomPin}
+          <span className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold flex items-center gap-1">
+            <WifiOff className="w-3 h-3" />
+            Offline
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => setMode("pass_and_play")}
-            className={`min-h-[52px] p-3 rounded-2xl border text-left transition ${
-              mode === "pass_and_play"
-                ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
-                : "bg-[#EFF6FF] text-[#0F172A] border-blue-200"
-            }`}
-          >
+          <div className="min-h-[52px] p-3 rounded-2xl border bg-[#1D4ED8] text-white border-[#1D4ED8]">
             <div className="flex items-center gap-1.5 text-xs font-bold">
               <WifiOff className="w-3.5 h-3.5" />
               Pass & Play
             </div>
-            <p
-              className={`text-[10px] mt-0.5 ${
-                mode === "pass_and_play" ? "text-blue-100" : "text-[#475569]"
-              }`}
-            >
-              1 Phone • Load-Shedding Offline
+            <p className="text-[10px] mt-0.5 text-blue-100">
+              One phone • works offline
             </p>
-          </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setMode("couch_sync")}
-            className={`min-h-[52px] p-3 rounded-2xl border text-left transition ${
-              mode === "couch_sync"
-                ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
-                : "bg-[#EFF6FF] text-[#0F172A] border-blue-200"
-            }`}
-          >
+          <div className="min-h-[52px] p-3 rounded-2xl border bg-slate-50 text-slate-500 border-slate-200">
             <div className="flex items-center gap-1.5 text-xs font-bold">
-              <Users className="w-3.5 h-3.5" />
-              Couch Sync
+              <Users className="w-3.5 h-3.5" aria-hidden="true" />
+              Multi-phone sync
             </div>
-            <p
-              className={`text-[10px] mt-0.5 ${
-                mode === "couch_sync" ? "text-blue-100" : "text-[#475569]"
-              }`}
-            >
-              Multi-Phone • 4-Digit PIN
+            <p className="text-[10px] mt-0.5">
+              Not available yet
             </p>
-          </button>
+          </div>
         </div>
       </section>
 
@@ -169,8 +143,8 @@ export function GameNightTab({
         />
         <GameCard
           title="Forehead Charades (Heads-Up Mode)"
-          desc="Tilt phone or tap left/right for SA Wildlife & Adverts."
-          badge="Gyro + Tap"
+          desc="Mime family-friendly prompts in a 60-second team round."
+          badge="Act It Out"
           onClick={() => setActiveGame("forehead_charades")}
         />
       </div>
@@ -209,6 +183,24 @@ function GameCard({
   );
 }
 
+function PlayingInstructions({ steps }: { steps: string[] }) {
+  return (
+    <section
+      aria-label="How to play"
+      className="rounded-2xl bg-[#EFF6FF] border border-blue-100 p-3"
+    >
+      <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#1D4ED8]">
+        How to play
+      </h3>
+      <ol className="mt-1.5 list-decimal list-inside space-y-1 text-xs text-[#334155]">
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 /* ---------------- GAME 1: 30 SECONDS MZANSI ---------------- */
 function ThirtySecondsGame({
   powerUps,
@@ -224,6 +216,9 @@ function ThirtySecondsGame({
   const [cardIdx, setCardIdx] = useState(0);
   const [team, setTeam] = useState<"Blue" | "White">("Blue");
   const [scores, setScores] = useState({ Blue: 0, White: 0 });
+  const [wordIdx, setWordIdx] = useState(0);
+  const [roundPoints, setRoundPoints] = useState(0);
+  const [roundComplete, setRoundComplete] = useState(false);
   const [timeLeft, setTimeLeft] = useState(30);
   const [running, setRunning] = useState(false);
 
@@ -232,43 +227,61 @@ function ThirtySecondsGame({
 
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(t);
-          setRunning(false);
-          soundEngine.playBuzzer();
-          return 0;
-        }
-        if (prev <= 6) soundEngine.playTick();
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(t);
+    const timer = window.setInterval(
+      () => setTimeLeft((previous) => Math.max(0, previous - 1)),
+      1000
+    );
+    return () => window.clearInterval(timer);
   }, [running]);
 
+  useEffect(() => {
+    if (running && timeLeft === 0) {
+      setRunning(false);
+      setRoundComplete(true);
+      soundEngine.playBuzzer();
+    } else if (running && timeLeft <= 5) {
+      soundEngine.playTick();
+    }
+  }, [running, timeLeft]);
+
   const startRound = () => {
+    setWordIdx(0);
+    setRoundPoints(0);
+    setRoundComplete(false);
     setTimeLeft(30);
     setRunning(true);
     soundEngine.playTick();
+  };
+
+  const advanceWord = () => {
+    if (wordIdx + 1 >= currentWords.length) {
+      setRunning(false);
+      setRoundComplete(true);
+    } else {
+      setWordIdx((index) => index + 1);
+    }
   };
 
   const handleGotIt = () => {
     if (!running) return;
     soundEngine.playSuccess();
     setScores((s) => ({ ...s, [team]: s[team] + 1 }));
-    setCardIdx((i) => i + 1);
+    setRoundPoints((points) => points + 1);
+    advanceWord();
   };
 
   const handleSkip = () => {
     if (!running) return;
     soundEngine.playSkip();
-    setCardIdx((i) => i + 1);
+    advanceWord();
   };
 
   const switchTeam = () => {
     setRunning(false);
     setTimeLeft(30);
+    setWordIdx(0);
+    setRoundPoints(0);
+    setRoundComplete(false);
     setTeam((t) => (t === "Blue" ? "White" : "Blue"));
     setCardIdx((i) => i + 1);
   };
@@ -294,16 +307,28 @@ function ThirtySecondsGame({
         </div>
       </div>
 
+      <PlayingInstructions
+        steps={[
+          "Choose a category and give the phone to the clue-giver; keep the screen hidden from guessers.",
+          "Start the 30-second timer. Describe each term without saying the term or spelling it.",
+          "Tap Got It for a correct guess or Skip to pass. Each correct guess earns one point.",
+          "When time is up (or all five terms are used), pass the phone to the other team.",
+        ]}
+      />
+
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
         {categories.map((c) => (
           <button
             key={c}
             type="button"
+            disabled={running}
             onClick={() => {
               setCategory(c);
               setCardIdx(0);
+              setWordIdx(0);
+              setRoundComplete(false);
             }}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border ${
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border disabled:opacity-50 ${
               category === c
                 ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
                 : "bg-[#EFF6FF] text-[#1D4ED8] border-blue-200"
@@ -323,15 +348,26 @@ function ThirtySecondsGame({
           </span>
         </div>
 
-        <div className="space-y-1.5 py-2">
-          {currentWords.map((w) => (
-            <div
-              key={w}
-              className="py-2 px-3 rounded-xl bg-white border border-blue-100 font-bold text-sm text-[#0F172A]"
-            >
-              {w}
-            </div>
-          ))}
+        <div className="py-5">
+          {running ? (
+            <>
+              <p className="text-[11px] font-bold text-[#475569]">
+                TERM {wordIdx + 1} OF {currentWords.length}
+              </p>
+              <p className="mt-2 text-2xl font-black text-[#0F172A]">
+                {currentWords[wordIdx]}
+              </p>
+            </>
+          ) : roundComplete ? (
+            <p className="text-sm font-bold text-[#0F172A]">
+              Round over — Team {team} got {roundPoints}{" "}
+              {roundPoints === 1 ? "point" : "points"}.
+            </p>
+          ) : (
+            <p className="text-sm font-bold text-[#475569]">
+              Pass the phone to the clue-giver before starting.
+            </p>
+          )}
         </div>
 
         {powerUps.length > 0 && running && (
@@ -357,7 +393,7 @@ function ThirtySecondsGame({
             onClick={startRound}
             className="min-h-[48px] rounded-2xl bg-[#2563EB] text-white font-bold text-sm"
           >
-            Start 30s Round
+            {roundComplete ? "Play This Team Again" : "Start 30s Round"}
           </button>
           <button
             type="button"
@@ -407,7 +443,8 @@ function FamilyKnowsYouGame({
 }) {
   const questions = useMemo(() => {
     const list: { prompt: string; correctMemberId: string }[] = [];
-    pulses.forEach((p) => {
+    const memberIds = new Set(members.map((member) => member.id));
+    pulses.filter((pulse) => memberIds.has(pulse.member_id)).forEach((p) => {
       list.push({
         prompt: `Who answered "${p.answer}" to "${p.question}"?`,
         correctMemberId: p.member_id,
@@ -417,7 +454,7 @@ function FamilyKnowsYouGame({
       .filter((v) => v.vote === "yes")
       .forEach((v) => {
         const opt = dinnerOptions.find((o) => o.id === v.dinner_option_id);
-        if (opt) {
+        if (opt && memberIds.has(v.member_id)) {
           list.push({
             prompt: `Who voted YES for "${opt.title}" tonight?`,
             correctMemberId: v.member_id,
@@ -425,13 +462,22 @@ function FamilyKnowsYouGame({
         }
       });
     return list;
-  }, [pulses, dinnerOptions, dinnerVotes]);
+  }, [members, pulses, dinnerOptions, dinnerVotes]);
 
   const [qIdx, setQIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const current = questions[qIdx % Math.max(1, questions.length)];
+
+  useEffect(() => {
+      if (!feedback) return;
+      const timer = window.setTimeout(() => {
+        setFeedback(null);
+        setQIdx((index) => index + 1);
+      }, 1400);
+      return () => window.clearTimeout(timer);
+  }, [feedback]);
 
   const handleGuess = (memberId: string) => {
     if (!current || feedback) return;
@@ -444,10 +490,6 @@ function FamilyKnowsYouGame({
       const right = members.find((m) => m.id === current.correctMemberId);
       setFeedback(`Nope! It was ${right?.display_name || "someone else"}.`);
     }
-    setTimeout(() => {
-      setFeedback(null);
-      setQIdx((i) => i + 1);
-    }, 1200);
   };
 
   return (
@@ -462,9 +504,21 @@ function FamilyKnowsYouGame({
           Games
         </button>
         <span className="px-3 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold">
+          {questions.length > 0
+            ? `Question ${(qIdx % questions.length) + 1}/${questions.length} • `
+            : ""}
           Score: {score}
         </span>
       </div>
+
+      <PlayingInstructions
+        steps={[
+          "Read the Daily Pulse or dinner-vote question aloud.",
+          "Everyone guesses which family member gave that answer or vote.",
+          "Tap that member's name. A correct guess earns one point; the answer is then revealed.",
+          "Questions come from saved Daily Pulse answers and YES dinner votes.",
+        ]}
+      />
 
       {current ? (
         <div className="space-y-4">
@@ -497,7 +551,10 @@ function FamilyKnowsYouGame({
           </div>
         </div>
       ) : (
-        <p className="text-xs text-[#475569]">No quiz data available yet.</p>
+        <p className="rounded-2xl bg-slate-50 p-4 text-sm text-[#475569]">
+          No family quiz questions yet. Add a Daily Pulse answer or vote YES on
+          a dinner option, then come back to play.
+        </p>
       )}
     </div>
   );
@@ -516,9 +573,10 @@ function BuzzerBlitzGame({
   const [buzzedBy, setBuzzedBy] = useState<HouseholdMember | null>(null);
   const [qIdx, setQIdx] = useState(0);
   const [result, setResult] = useState<string | null>(null);
+  const [scores, setScores] = useState<Record<string, number>>({});
 
   const handleBuzz = (member: HouseholdMember) => {
-    if (buzzedBy) return;
+    if (buzzedBy || result) return;
     if (typeof navigator !== "undefined" && navigator.vibrate) {
       navigator.vibrate(50);
     }
@@ -530,19 +588,29 @@ function BuzzerBlitzGame({
   const pool = BUZZER_TRIVIA[bracket];
   const question = pool[qIdx % pool.length];
 
+  useEffect(() => {
+    if (!result) return;
+    const timer = window.setTimeout(() => {
+      setResult(null);
+      setBuzzedBy(null);
+      setQIdx((index) => index + 1);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+
   const handleAnswer = (idx: number) => {
+    if (!buzzedBy || result) return;
     if (idx === question.answer) {
       soundEngine.playSuccess();
+      setScores((currentScores) => ({
+        ...currentScores,
+        [buzzedBy.id]: (currentScores[buzzedBy.id] ?? 0) + 10,
+      }));
       setResult("Correct! +10 pts");
     } else {
       soundEngine.playBuzzer();
       setResult(`Wrong! Answer: ${question.options[question.answer]}`);
     }
-    setTimeout(() => {
-      setResult(null);
-      setBuzzedBy(null);
-      setQIdx((i) => i + 1);
-    }, 1500);
   };
 
   return (
@@ -556,10 +624,20 @@ function BuzzerBlitzGame({
           <ArrowLeft className="w-4 h-4" />
           Games
         </button>
-        <span className="text-xs font-bold text-[#1D4ED8]">
-          Age-Balanced ({bracket.toUpperCase()})
+        <span className="text-right text-xs font-bold text-[#1D4ED8]">
+          {buzzedBy?.display_name || activeMember.display_name}:{" "}
+          {scores[(buzzedBy || activeMember).id] ?? 0} pts
         </span>
       </div>
+
+      <PlayingInstructions
+        steps={[
+          "Players take turns tapping BUZZ (or choose a name to simulate that player).",
+          "The first player to buzz gets a question matched to their age group.",
+          "Choose one answer. A correct answer earns 10 points; a wrong answer reveals the answer and earns none.",
+          "The next question begins automatically after the result.",
+        ]}
+      />
 
       {!buzzedBy ? (
         <div className="space-y-4 text-center py-4">
@@ -607,7 +685,8 @@ function BuzzerBlitzGame({
                 key={opt}
                 type="button"
                 onClick={() => handleAnswer(idx)}
-                className="min-h-[44px] px-4 rounded-xl bg-[#EFF6FF] hover:bg-blue-100 text-left text-sm font-bold text-[#0F172A]"
+                disabled={Boolean(result)}
+                className="min-h-[44px] px-4 rounded-xl bg-[#EFF6FF] hover:bg-blue-100 disabled:opacity-60 text-left text-sm font-bold text-[#0F172A]"
               >
                 {opt}
               </button>
@@ -625,39 +704,107 @@ function ForeheadCharadesGame({ onBack }: { onBack: () => void }) {
   const [category, setCategory] = useState(categories[0]);
   const [idx, setIdx] = useState(0);
   const [score, setScore] = useState(0);
+  const [roundPoints, setRoundPoints] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(60);
+  const [running, setRunning] = useState(false);
+  const [roundComplete, setRoundComplete] = useState(false);
+  const [tiltEnabled, setTiltEnabled] = useState(false);
+  const [tiltMessage, setTiltMessage] = useState(
+    "Tilt is optional; the on-screen buttons always work."
+  );
 
   const words = CHARADES_DECKS[category];
   const currentWord = words[idx % words.length];
 
-  const handleCorrect = () => {
+  const handleCorrect = useCallback(() => {
+    if (!running) return;
     soundEngine.playSuccess();
     setScore((s) => s + 1);
+    setRoundPoints((points) => points + 1);
     setIdx((i) => i + 1);
-  };
+  }, [running]);
 
-  const handlePass = () => {
+  const handlePass = useCallback(() => {
+    if (!running) return;
     soundEngine.playSkip();
     setIdx((i) => i + 1);
-  };
+  }, [running]);
 
-  // DeviceOrientationEvent tilt support
   useEffect(() => {
-    let lastTrigger = 0;
+    if (!running) return;
+    const timer = window.setInterval(
+      () => setTimeLeft((previous) => Math.max(0, previous - 1)),
+      1000
+    );
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  useEffect(() => {
+    if (running && timeLeft === 0) {
+      setRunning(false);
+      setRoundComplete(true);
+      soundEngine.playBuzzer();
+    }
+  }, [running, timeLeft]);
+
+  useEffect(() => {
+    if (!running || !tiltEnabled) return;
+    let armed = false;
     const onOrient = (e: DeviceOrientationEvent) => {
       if (e.beta === null) return;
-      const now = Date.now();
-      if (now - lastTrigger < 1200) return;
-      if (e.beta > 60) {
-        lastTrigger = now;
+      if (e.beta > 55) {
+        if (!armed) return;
+        armed = false;
         handleCorrect();
-      } else if (e.beta < -30) {
-        lastTrigger = now;
+      } else if (e.beta < -25) {
+        if (!armed) return;
+        armed = false;
         handlePass();
+      } else if (e.beta >= -10 && e.beta <= 40) {
+        armed = true;
       }
     };
     window.addEventListener("deviceorientation", onOrient);
     return () => window.removeEventListener("deviceorientation", onOrient);
-  });
+  }, [running, tiltEnabled, handleCorrect, handlePass]);
+
+  const enableTilt = async () => {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+      setTiltMessage("Tilt is not supported on this device. Use the buttons.");
+      return;
+    }
+
+    const orientationEvent = window.DeviceOrientationEvent as typeof DeviceOrientationEvent & {
+      requestPermission?: () => Promise<"granted" | "denied">;
+    };
+    if (typeof orientationEvent.requestPermission === "function") {
+      try {
+        const permission = await orientationEvent.requestPermission();
+        if (permission !== "granted") {
+          setTiltMessage("Tilt permission was not granted. Use the buttons.");
+          return;
+        }
+      } catch (error) {
+        setTiltMessage(
+          error instanceof Error
+            ? `Could not enable tilt: ${error.message}`
+            : "Could not enable tilt controls. Use the buttons."
+        );
+        return;
+      }
+    }
+
+    setTiltEnabled(true);
+    setTiltMessage("Tilt enabled: tilt down for Correct and up to Pass.");
+  };
+
+  const startRound = () => {
+    setRoundPoints(0);
+    setTimeLeft(60);
+    setRoundComplete(false);
+    setRunning(true);
+    soundEngine.playTick();
+  };
 
   return (
     <div className="bg-white rounded-3xl border border-blue-100 p-4 shadow-sm space-y-4">
@@ -671,20 +818,30 @@ function ForeheadCharadesGame({ onBack }: { onBack: () => void }) {
           Games
         </button>
         <span className="px-3 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold">
-          Score: {score}
+          Total: {score} • {timeLeft}s
         </span>
       </div>
+
+      <PlayingInstructions
+        steps={[
+          "Choose a category and start the 60-second round. The clue-giver holds the phone facing the team so they cannot see the word.",
+          "Act out the word without speaking, spelling, or pointing at objects.",
+          "The team guesses aloud. Tap Correct for a point or Pass to move on.",
+          "Optional tilt controls: tilt down for Correct and up to Pass. Enable permission first; taps remain available.",
+        ]}
+      />
 
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
         {categories.map((c) => (
           <button
             key={c}
             type="button"
+            disabled={running}
             onClick={() => {
               setCategory(c);
               setIdx(0);
             }}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border ${
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border disabled:opacity-50 ${
               category === c
                 ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
                 : "bg-[#EFF6FF] text-[#1D4ED8] border-blue-200"
@@ -695,15 +852,62 @@ function ForeheadCharadesGame({ onBack }: { onBack: () => void }) {
         ))}
       </div>
 
-      <div className="py-10 px-4 rounded-3xl bg-[#1D4ED8] text-white text-center space-y-2">
-        <Smartphone className="w-5 h-5 mx-auto opacity-80" />
-        <p className="text-3xl font-black tracking-tight">{currentWord}</p>
-        <p className="text-[11px] text-blue-100">
-          Tilt phone or tap Pass / Correct below
-        </p>
+      <div className="min-h-48 py-8 px-4 rounded-3xl bg-[#1D4ED8] text-white text-center flex flex-col items-center justify-center space-y-2">
+        <Smartphone className="w-5 h-5 opacity-80" />
+        {running ? (
+        <>
+          <p className="text-xs font-bold text-blue-100">
+            {timeLeft}s remaining
+          </p>
+          <p className="text-3xl font-black tracking-tight">{currentWord}</p>
+          <p className="text-[11px] text-blue-100">
+            Show this word to the team, not the clue-giver
+          </p>
+        </>
+        ) : roundComplete ? (
+        <>
+          <p className="text-lg font-black">Round complete!</p>
+          <p className="text-sm text-blue-100">
+            You got {roundPoints} {roundPoints === 1 ? "word" : "words"}.
+          </p>
+        </>
+        ) : (
+        <>
+          <p className="text-lg font-black">Ready to act it out?</p>
+          <p className="text-[11px] text-blue-100">
+            Start the timer to reveal the first word.
+          </p>
+        </>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <p className="text-center text-xs text-[#475569]" aria-live="polite">
+        {tiltMessage}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+        onClick={enableTilt}
+        disabled={tiltEnabled}
+        className="min-h-[44px] rounded-xl bg-slate-100 text-[#334155] disabled:opacity-60 font-bold text-xs"
+        >
+        {tiltEnabled ? "Tilt Enabled" : "Enable Tilt"}
+        </button>
+        <button
+          type="button"
+        onClick={() => {
+          setRunning(false);
+          setRoundComplete(true);
+        }}
+        disabled={!running}
+        className="min-h-[44px] rounded-xl bg-slate-100 text-[#334155] disabled:opacity-50 font-bold text-xs"
+        >
+        End Round
+        </button>
+      </div>
+
+      {running ? (
+        <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={handlePass}
@@ -718,7 +922,16 @@ function ForeheadCharadesGame({ onBack }: { onBack: () => void }) {
         >
           CORRECT (+1)
         </button>
-      </div>
+        </div>
+      ) : (
+        <button
+        type="button"
+        onClick={startRound}
+        className="w-full min-h-[52px] rounded-2xl bg-[#2563EB] text-white font-extrabold text-sm"
+        >
+        {roundComplete ? "Play Another Round" : "Start 60s Round"}
+        </button>
+      )}
     </div>
   );
 }

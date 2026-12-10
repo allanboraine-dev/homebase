@@ -93,52 +93,105 @@ export interface GameRoom {
   scores: Record<string, number>;
 }
 
+type DatabaseRecord<T> = T & Record<string, unknown>;
+
 export interface Database {
   public: {
+    Views: Record<string, never>;
+    Functions: {
+      create_household_for_member: {
+        Args: {
+          p_family_name: string;
+          p_display_name: string;
+          p_role: MemberRole;
+          p_second_member_name: string | null;
+        };
+        Returns: {
+          household: Household;
+          members: HouseholdMember[];
+          activeMemberId: string;
+        };
+      };
+      join_household_by_invite_code: {
+        Args: {
+          p_invite_code: string;
+          p_display_name: string;
+          p_role: MemberRole;
+        };
+        Returns: {
+          household: Household;
+          members: HouseholdMember[];
+          activeMemberId: string;
+        };
+      };
+    };
     Tables: {
       households: {
-        Row: Household;
-        Insert: Partial<Household> & Pick<Household, "name" | "invite_code">;
-        Update: Partial<Household>;
+        Row: DatabaseRecord<Household>;
+        Insert: DatabaseRecord<
+          Partial<Household> & Pick<Household, "name" | "invite_code">
+        >;
+        Update: DatabaseRecord<Partial<Household>>;
+        Relationships: [];
       };
       household_members: {
-        Row: HouseholdMember;
-        Insert: Partial<HouseholdMember> &
-          Pick<HouseholdMember, "household_id" | "display_name">;
-        Update: Partial<HouseholdMember>;
+        Row: DatabaseRecord<HouseholdMember>;
+        Insert: DatabaseRecord<
+          Partial<HouseholdMember> &
+            Pick<HouseholdMember, "household_id" | "display_name">
+        >;
+        Update: DatabaseRecord<Partial<HouseholdMember>>;
+        Relationships: [];
       };
       sos_alerts: {
-        Row: SosAlert;
-        Insert: Partial<SosAlert> & Pick<SosAlert, "household_id" | "triggered_by">;
-        Update: Partial<SosAlert>;
+        Row: DatabaseRecord<SosAlert>;
+        Insert: DatabaseRecord<
+          Partial<SosAlert> & Pick<SosAlert, "household_id" | "triggered_by">
+        >;
+        Update: DatabaseRecord<Partial<SosAlert>>;
+        Relationships: [];
       };
       dinner_options: {
-        Row: DinnerOption;
-        Insert: Partial<DinnerOption> & Pick<DinnerOption, "household_id" | "title">;
-        Update: Partial<DinnerOption>;
+        Row: DatabaseRecord<DinnerOption>;
+        Insert: DatabaseRecord<
+          Partial<DinnerOption> & Pick<DinnerOption, "household_id" | "title">
+        >;
+        Update: DatabaseRecord<Partial<DinnerOption>>;
+        Relationships: [];
       };
       dinner_votes: {
-        Row: DinnerVote;
-        Insert: Partial<DinnerVote> &
-          Pick<DinnerVote, "dinner_option_id" | "member_id" | "vote">;
-        Update: Partial<DinnerVote>;
+        Row: DatabaseRecord<DinnerVote>;
+        Insert: DatabaseRecord<
+          Partial<DinnerVote> &
+            Pick<DinnerVote, "dinner_option_id" | "member_id" | "vote">
+        >;
+        Update: DatabaseRecord<Partial<DinnerVote>>;
+        Relationships: [];
       };
       grocery_items: {
-        Row: GroceryItem;
-        Insert: Partial<GroceryItem> & Pick<GroceryItem, "household_id" | "item_name">;
-        Update: Partial<GroceryItem>;
+        Row: DatabaseRecord<GroceryItem>;
+        Insert: DatabaseRecord<
+          Partial<GroceryItem> & Pick<GroceryItem, "household_id" | "item_name">
+        >;
+        Update: DatabaseRecord<Partial<GroceryItem>>;
+        Relationships: [];
       };
       daily_pulses: {
-        Row: DailyPulse;
-        Insert: Partial<DailyPulse> &
-          Pick<DailyPulse, "household_id" | "member_id" | "question" | "answer">;
-        Update: Partial<DailyPulse>;
+        Row: DatabaseRecord<DailyPulse>;
+        Insert: DatabaseRecord<
+          Partial<DailyPulse> &
+            Pick<DailyPulse, "household_id" | "member_id" | "question" | "answer">
+        >;
+        Update: DatabaseRecord<Partial<DailyPulse>>;
+        Relationships: [];
       };
       game_rooms: {
-        Row: GameRoom;
-        Insert: Partial<GameRoom> &
-          Pick<GameRoom, "household_id" | "room_pin" | "game_type">;
-        Update: Partial<GameRoom>;
+        Row: DatabaseRecord<GameRoom>;
+        Insert: DatabaseRecord<
+          Partial<GameRoom> & Pick<GameRoom, "household_id" | "room_pin" | "game_type">
+        >;
+        Update: DatabaseRecord<Partial<GameRoom>>;
+        Relationships: [];
       };
     };
   };

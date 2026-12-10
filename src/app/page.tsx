@@ -284,7 +284,10 @@ export default function HomeBasePage() {
 
   const handleRegisterFamily = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regFamilyName.trim() || !regMemberName.trim()) return;
+    if (!regFamilyName.trim() || !regMemberName.trim()) {
+      setAuthError("Enter a family name and your name to continue.");
+      return;
+    }
     setAuthLoading(true);
     setAuthError(null);
 
@@ -305,65 +308,72 @@ export default function HomeBasePage() {
         showToast(
           `Family "${result.household.name}" registered! Invite Code: ${result.household.invite_code}`
         );
-        setAuthLoading(false);
         return;
       }
-    } catch (err) {
-      console.warn("Supabase create failed, falling back to local:", err);
-    }
 
-    const inviteCode = `HB${Math.floor(1000 + Math.random() * 9000)}`;
-    const newHouseholdId = `hh-${Date.now()}`;
-    const newHousehold: Household = {
-      id: newHouseholdId,
-      name: regFamilyName.trim(),
-      invite_code: inviteCode,
-      table_lock_streak: 1,
-      created_at: new Date().toISOString(),
-    };
-    const primaryMember: HouseholdMember = {
-      id: `m-${Date.now()}-1`,
-      household_id: newHouseholdId,
-      user_id: null,
-      display_name: regMemberName.trim(),
-      role: regRole,
-      age_bracket: regRole === "kid" ? "kid" : "adult",
-      current_status: "Home Safe",
-      battery_level: 100,
-      last_location_label: "Home",
-      last_lat: -28.7383,
-      last_lng: 24.7637,
-      medical_notes: "No known allergies",
-      blood_type: "O+",
-      allergies: "None",
-      medical_aid: "Update in profile",
-      phone: "+27 82 555 0100",
-      updated_at: new Date().toISOString(),
-    };
-    const newMembers: HouseholdMember[] = [primaryMember];
-    if (regSecondName.trim()) {
-      newMembers.push({
-        ...primaryMember,
-        id: `m-${Date.now()}-2`,
-        display_name: regSecondName.trim(),
-        role: "kid",
-        age_bracket: "kid",
-        battery_level: 92,
-      });
+      const inviteCode = `HB${Math.floor(1000 + Math.random() * 9000)}`;
+      const newHouseholdId = `hh-${Date.now()}`;
+      const newHousehold: Household = {
+        id: newHouseholdId,
+        name: regFamilyName.trim(),
+        invite_code: inviteCode,
+        table_lock_streak: 1,
+        created_at: new Date().toISOString(),
+      };
+      const primaryMember: HouseholdMember = {
+        id: `m-${Date.now()}-1`,
+        household_id: newHouseholdId,
+        user_id: null,
+        display_name: regMemberName.trim(),
+        role: regRole,
+        age_bracket: regRole === "kid" ? "kid" : "adult",
+        current_status: "Home Safe",
+        battery_level: 100,
+        last_location_label: "Home",
+        last_lat: -28.7383,
+        last_lng: 24.7637,
+        medical_notes: "No known allergies",
+        blood_type: "O+",
+        allergies: "None",
+        medical_aid: "Update in profile",
+        phone: "+27 82 555 0100",
+        updated_at: new Date().toISOString(),
+      };
+      const newMembers: HouseholdMember[] = [primaryMember];
+      if (regSecondName.trim()) {
+        newMembers.push({
+          ...primaryMember,
+          id: `m-${Date.now()}-2`,
+          display_name: regSecondName.trim(),
+          role: "kid",
+          age_bracket: "kid",
+          battery_level: 92,
+        });
+      }
+      setHousehold(newHousehold);
+      setMembers(newMembers);
+      setActiveMemberId(primaryMember.id);
+      setDinnerVotes([]);
+      setPulses([]);
+      setIsLaunched(true);
+      showToast(
+        "Created an offline demo household. Invite codes require a connection."
+      );
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : "Could not create household."
+      );
+    } finally {
+      setAuthLoading(false);
     }
-    setHousehold(newHousehold);
-    setMembers(newMembers);
-    setActiveMemberId(primaryMember.id);
-    setDinnerVotes([]);
-    setPulses([]);
-    setIsLaunched(true);
-    setAuthLoading(false);
-    showToast(`Family "${newHousehold.name}" registered! Invite Code: ${inviteCode}`);
   };
 
   const handleJoinFamily = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!joinCode.trim() || !joinName.trim()) return;
+    if (!joinCode.trim() || !joinName.trim()) {
+      setAuthError("Enter an invite code and your name to continue.");
+      return;
+    }
     setAuthLoading(true);
     setAuthError(null);
     try {
@@ -532,9 +542,29 @@ export default function HomeBasePage() {
               onSubmit={handleRegisterFamily}
               className="text-left space-y-3 bg-[#EFF6FF]/60 p-4 rounded-2xl border border-blue-100"
             >
-              <p className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
-                Create Your Household
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
+                  Create Your Household
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRegister(false);
+                    setAuthError(null);
+                  }}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  Back
+                </button>
+              </div>
+              {authError && (
+                <p
+                  role="alert"
+                  className="text-xs font-semibold text-red-600 bg-red-50 px-3 py-2 rounded-xl"
+                >
+                  {authError}
+                </p>
+              )}
               <input
                 type="text"
                 required
@@ -573,9 +603,10 @@ export default function HomeBasePage() {
               />
               <button
                 type="submit"
-                className="w-full min-h-[44px] rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] text-white font-bold text-sm transition"
+                disabled={authLoading}
+                className="w-full min-h-[44px] rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] disabled:opacity-60 text-white font-bold text-sm transition"
               >
-                Create Family &amp; Enter HomeBase
+                {authLoading ? "Creating..." : "Create Family &amp; Enter HomeBase"}
               </button>
             </form>
           )}
