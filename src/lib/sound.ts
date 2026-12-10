@@ -110,6 +110,31 @@ class SoundEngine {
     });
   }
 
+  playWelcomeTheme() {
+    const ctx = this.getEffectsContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 587.33, 783.99, 880,
+      1046.5,
+    ];
+    notes.forEach((frequency, index) => {
+      const start = now + index * 0.22;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.07, start + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.21);
+    });
+  }
+
   playBuzzer() {
     const ctx = this.getEffectsContext();
     if (!ctx) return;

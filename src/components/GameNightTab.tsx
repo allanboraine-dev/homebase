@@ -28,6 +28,7 @@ import {
 import { soundEngine } from "@/lib/sound";
 
 interface GameNightTabProps {
+  activeGame: GameType | null;
   members: HouseholdMember[];
   activeMember: HouseholdMember;
   pulses: DailyPulse[];
@@ -35,9 +36,12 @@ interface GameNightTabProps {
   dinnerVotes: DinnerVote[];
   powerUps: string[];
   onConsumePowerUp: (idx: number) => void;
+  onOpenGame: (game: GameType) => void;
+  onBackGame: () => void;
 }
 
 export function GameNightTab({
+  activeGame,
   members,
   activeMember,
   pulses,
@@ -45,15 +49,15 @@ export function GameNightTab({
   dinnerVotes,
   powerUps,
   onConsumePowerUp,
+  onOpenGame,
+  onBackGame,
 }: GameNightTabProps) {
-  const [activeGame, setActiveGame] = useState<GameType | null>(null);
-
   if (activeGame === "30_seconds") {
     return (
       <ThirtySecondsGame
         powerUps={powerUps}
         onConsumePowerUp={onConsumePowerUp}
-        onBack={() => setActiveGame(null)}
+        onBack={onBackGame}
       />
     );
   }
@@ -64,7 +68,7 @@ export function GameNightTab({
         pulses={pulses}
         dinnerOptions={dinnerOptions}
         dinnerVotes={dinnerVotes}
-        onBack={() => setActiveGame(null)}
+        onBack={onBackGame}
       />
     );
   }
@@ -73,12 +77,12 @@ export function GameNightTab({
       <BuzzerBlitzGame
         members={members}
         activeMember={activeMember}
-        onBack={() => setActiveGame(null)}
+        onBack={onBackGame}
       />
     );
   }
   if (activeGame === "forehead_charades") {
-    return <ForeheadCharadesGame onBack={() => setActiveGame(null)} />;
+    return <ForeheadCharadesGame onBack={onBackGame} />;
   }
 
   return (
@@ -127,25 +131,25 @@ export function GameNightTab({
           title="30 Seconds — Mzansi Edition"
           desc="Describe 5 South African terms before the 30s buzzer!"
           badge="Team Blue vs White"
-          onClick={() => setActiveGame("30_seconds")}
+          onClick={() => onOpenGame("30_seconds")}
         />
         <GameCard
           title="How Well Do You Know Your Family?"
           desc="Generated from tonight's Daily Pulses & Dinner Votes."
           badge="Dynamic Quiz"
-          onClick={() => setActiveGame("family_trivia")}
+          onClick={() => onOpenGame("family_trivia")}
         />
         <GameCard
           title="Buzzer Trivia Blitz (Age-Balanced)"
           desc="Haptic BUZZ button with kid, teen & adult question routing."
           badge="Fastest Finger"
-          onClick={() => setActiveGame("buzzer_blitz")}
+          onClick={() => onOpenGame("buzzer_blitz")}
         />
         <GameCard
           title="Forehead Charades (Heads-Up Mode)"
           desc="Mime family-friendly prompts in a 60-second team round."
           badge="Act It Out"
-          onClick={() => setActiveGame("forehead_charades")}
+          onClick={() => onOpenGame("forehead_charades")}
         />
       </div>
     </div>

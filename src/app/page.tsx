@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Gamepad2,
+  House,
   Lock,
   MessageCircle,
+  Music2,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -36,6 +39,7 @@ import type {
   Household,
   HouseholdMember,
   HouseholdMemberProfile,
+  GameType,
 } from "@/types/supabase";
 import { HeaderAndStrip } from "@/components/HeaderAndStrip";
 import { SosOverlay } from "@/components/SosOverlay";
@@ -46,6 +50,13 @@ import { GameNightTab } from "@/components/GameNightTab";
 import { SoundControls } from "@/components/SoundControls";
 
 type TabId = "pulse" | "dinner" | "table_lock" | "game_night";
+type NavigationState = {
+  isLaunched: boolean;
+  activeTab: TabId;
+  activeGame: GameType | null;
+  showRegister: boolean;
+  showJoin: boolean;
+};
 
 type MemberProfileForm = Omit<
   HouseholdMemberProfile,
@@ -103,6 +114,17 @@ function toMemberProfile(profile: MemberProfileForm): HouseholdMemberProfile {
 export default function HomeBasePage() {
   const [isLaunched, setIsLaunched] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("pulse");
+  const [activeGame, setActiveGame] =
+    useState<NavigationState["activeGame"]>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const navigationDepthRef = useRef(0);
+  const navigationRef = useRef<NavigationState>({
+    isLaunched: false,
+    activeTab: "pulse",
+    activeGame: null,
+    showRegister: false,
+    showJoin: false,
+  });
   const [showRegister, setShowRegister] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
@@ -156,6 +178,173 @@ export default function HomeBasePage() {
   // Toast
   const [toast, setToast] = useState<string | null>(null);
 
+  const applyNavigation = useCallback((navigation: NavigationState) => {
+    navigationRef.current = navigation;
+    setIsLaunched(navigation.isLaunched);
+    setActiveTab(navigation.activeTab);
+    setActiveGame(navigation.activeGame);
+    setShowRegister(navigation.showRegister);
+    setShowJoin(navigation.showJoin);
+    if (typeof window !== "undefined") {
+      const currentState = window.history.state;
+      const baseState =
+        typeof currentState === "object" && currentState !== null
+          ? currentState
+          : {};
+      window.history.replaceState(
+        {
+          ...baseState,
+          homeBaseNavigation: {
+            navigation,
+            index: navigationDepthRef.current,
+          },
+        },
+        "",
+        window.location.href
+      );
+      setCanGoBack(navigationDepthRef.current > 0);
+    }
+  }, []);
+
+  const navigateTo = (
+    navigation: NavigationState,
+    replaceCurrent = false
+  ) => {
+    if (typeof window !== "undefined") {
+      const currentState = window.history.state;
+      const baseState =
+        typeof currentState === "object" && currentState !== null
+          ? currentState
+          : {};
+      if (replaceCurrent) {
+        window.history.replaceState(
+          {
+            ...baseState,
+            homeBaseNavigation: {
+              navigation,
+              index: navigationDepthRef.current,
+            },
+          },
+          "",
+          window.location.href
+        );
+      } else {
+        navigationDepthRef.current += 1;
+        window.history.pushState(
+          {
+            ...baseState,
+            homeBaseNavigation: {
+              navigation,
+              index: navigationDepthRef.current,
+            },
+          },
+          "",
+          window.location.href
+        );
+      }
+    }
+    applyNavigation(navigation);
+  };
+
+  const goBack = () => {
+    if (navigationDepthRef.current > 0 && typeof window !== "undefined") {
+      window.history.back();
+      return;
+    }
+
+    const current = navigationRef.current;
+    if (current.showRegister || current.showJoin) {
+      applyNavigation({
+        ...current,
+        showRegister: false,
+        showJoin: false,
+      });
+    } else if (current.isLaunched) {
+      applyNavigation({
+        ...current,
+        isLaunched: false,
+        activeGame: null,
+      });
+    }
+  };
+
+  const navigateToTab = (tab: TabId) => {
+    const current = navigationRef.current;
+    if (current.activeTab === tab && current.activeGame === null) return;
+    navigateTo({
+      ...current,
+      isLaunched: true,
+      activeTab: tab,
+      activeGame: null,
+      showRegister: false,
+      showJoin: false,
+    });
+  };
+
+  const navigateHome = () => {
+    const current = navigationRef.current;
+    if (current.activeTab === "pulse" && current.activeGame === null) return;
+    navigateTo({
+      ...current,
+      isLaunched: true,
+      activeTab: "pulse",
+      activeGame: null,
+      showRegister: false,
+      showJoin: false,
+    });
+  };
+
+  const navigateToGame = (
+    game: NonNullable<NavigationState["activeGame"]>
+  ) => {
+    const current = navigationRef.current;
+    navigateTo({
+      ...current,
+      isLaunched: true,
+      activeTab: "game_night",
+      activeGame: game,
+      showRegister: false,
+      showJoin: false,
+    });
+  };
+
+  useEffect(() => {
+    const currentState = window.history.state;
+    const baseState =
+      typeof currentState === "object" && currentState !== null
+        ? currentState
+        : {};
+    window.history.replaceState(
+      {
+        ...baseState,
+        homeBaseNavigation: {
+          navigation: navigationRef.current,
+          index: navigationDepthRef.current,
+        },
+      },
+      "",
+      window.location.href
+    );
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as
+        | {
+            homeBaseNavigation?: {
+              navigation: NavigationState;
+              index: number;
+            };
+          }
+        | null;
+      const previous = state?.homeBaseNavigation;
+      if (!previous) return;
+      navigationDepthRef.current = previous.index;
+      applyNavigation(previous.navigation);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [applyNavigation]);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
@@ -165,9 +354,12 @@ export default function HomeBasePage() {
     const inviteCode = new URLSearchParams(window.location.search).get("invite");
     if (!inviteCode || !/^HB\d{4}$/i.test(inviteCode)) return;
     setJoinCode(inviteCode.toUpperCase());
-    setShowJoin(true);
-    setShowRegister(false);
-  }, []);
+    applyNavigation({
+      ...navigationRef.current,
+      showJoin: true,
+      showRegister: false,
+    });
+  }, [applyNavigation]);
 
   const activeMember =
     members.find((m) => m.id === activeMemberId) || members[0];
@@ -403,7 +595,17 @@ export default function HomeBasePage() {
         setActiveMemberId(result.activeMemberId);
         setDinnerVotes([]);
         setPulses([]);
-        setIsLaunched(true);
+        navigateTo(
+          {
+            ...navigationRef.current,
+            isLaunched: true,
+            activeTab: "pulse",
+            activeGame: null,
+            showRegister: false,
+            showJoin: false,
+          },
+          true
+        );
         return;
       }
 
@@ -446,7 +648,17 @@ export default function HomeBasePage() {
       setActiveMemberId(primaryMember.id);
       setDinnerVotes([]);
       setPulses([]);
-      setIsLaunched(true);
+      navigateTo(
+        {
+          ...navigationRef.current,
+          isLaunched: true,
+          activeTab: "pulse",
+          activeGame: null,
+          showRegister: false,
+          showJoin: false,
+        },
+        true
+      );
       showToast(
         "Created an offline demo household. Invite codes require a connection."
       );
@@ -479,7 +691,17 @@ export default function HomeBasePage() {
       setActiveMemberId(result.activeMemberId);
       setDinnerVotes([]);
       setPulses([]);
-      setIsLaunched(true);
+      navigateTo(
+        {
+          ...navigationRef.current,
+          isLaunched: true,
+          activeTab: "pulse",
+          activeGame: null,
+          showRegister: false,
+          showJoin: false,
+        },
+        true
+      );
       showToast(`Joined "${result.household.name}"!`);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Could not join family.");
@@ -523,13 +745,30 @@ export default function HomeBasePage() {
                 <div className="text-[10px] font-bold text-white/95">Games</div>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => soundEngine.playWelcomeTheme()}
+              className="mx-auto inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <Music2 className="h-4 w-4 text-amber-300" />
+              Hear the HomeBase melody
+            </button>
           </div>
 
           {/* Mobile App Action Body */}
           <div className="landing-actions p-6 space-y-4 text-center bg-white">
             <button
               type="button"
-              onClick={() => setIsLaunched(true)}
+              onClick={() =>
+                navigateTo({
+                  ...navigationRef.current,
+                  isLaunched: true,
+                  activeTab: "pulse",
+                  activeGame: null,
+                  showRegister: false,
+                  showJoin: false,
+                })
+              }
               className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]"
             >
               <Sparkles className="w-4 h-4 shrink-0 text-amber-300" />
@@ -551,7 +790,11 @@ export default function HomeBasePage() {
               <button
                 type="button"
                 onClick={() => {
-                  setShowRegister(true);
+                  navigateTo({
+                    ...navigationRef.current,
+                    showRegister: true,
+                    showJoin: false,
+                  });
                   setAuthError(null);
                 }}
                 className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#EFF6FF] hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 font-bold text-sm transition"
@@ -561,7 +804,11 @@ export default function HomeBasePage() {
               <button
                 type="button"
                 onClick={() => {
-                  setShowJoin(true);
+                  navigateTo({
+                    ...navigationRef.current,
+                    showRegister: false,
+                    showJoin: true,
+                  });
                   setAuthError(null);
                 }}
                 className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-200 font-bold text-sm transition"
@@ -580,7 +827,7 @@ export default function HomeBasePage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setShowJoin(false)}
+                  onClick={goBack}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800"
                 >
                   Back
@@ -658,7 +905,7 @@ export default function HomeBasePage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setShowRegister(false);
+                    goBack();
                     setAuthError(null);
                   }}
                   className="text-xs font-semibold text-slate-500 hover:text-slate-800"
@@ -768,6 +1015,30 @@ export default function HomeBasePage() {
           sosActive={sosActive}
         />
         <SoundControls />
+        <div className="flex items-center justify-between border-b border-blue-100 bg-white px-4 py-2">
+          <button
+            type="button"
+            onClick={goBack}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 text-sm font-bold text-[#1D4ED8] transition hover:bg-blue-50"
+            aria-label={
+              canGoBack
+                ? "Go back to the previous screen"
+                : "Return to the welcome screen"
+            }
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={navigateHome}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3 text-sm font-bold text-[#1D4ED8] transition hover:bg-blue-50"
+            aria-label="Go to HomeBase Pulse"
+          >
+            <House className="h-4 w-4" />
+            Home
+          </button>
+        </div>
 
         {/* Toast */}
         {toast && (
@@ -832,6 +1103,7 @@ export default function HomeBasePage() {
           )}
           {activeTab === "game_night" && (
             <GameNightTab
+              activeGame={activeGame}
               members={members}
               activeMember={activeMember}
               pulses={pulses}
@@ -841,6 +1113,8 @@ export default function HomeBasePage() {
               onConsumePowerUp={(idx) =>
                 setPowerUps((prev) => prev.filter((_, i) => i !== idx))
               }
+              onOpenGame={navigateToGame}
+              onBackGame={goBack}
             />
           )}
         </main>
@@ -849,25 +1123,25 @@ export default function HomeBasePage() {
         <nav className="sticky bottom-0 z-20 bg-white border-t border-blue-100 px-2 py-1.5 grid grid-cols-4 gap-1">
           <NavButton
             active={activeTab === "pulse"}
-            onClick={() => setActiveTab("pulse")}
+            onClick={() => navigateToTab("pulse")}
             icon={<ShieldCheck className="w-5 h-5" />}
             label="Pulse"
           />
           <NavButton
             active={activeTab === "dinner"}
-            onClick={() => setActiveTab("dinner")}
+            onClick={() => navigateToTab("dinner")}
             icon={<UtensilsCrossed className="w-5 h-5" />}
             label="Dinner"
           />
           <NavButton
             active={activeTab === "table_lock"}
-            onClick={() => setActiveTab("table_lock")}
+            onClick={() => navigateToTab("table_lock")}
             icon={<Lock className="w-5 h-5" />}
             label="Table Lock"
           />
           <NavButton
             active={activeTab === "game_night"}
-            onClick={() => setActiveTab("game_night")}
+            onClick={() => navigateToTab("game_night")}
             icon={<Gamepad2 className="w-5 h-5" />}
             label="Game Night"
           />
