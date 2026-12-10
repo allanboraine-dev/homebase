@@ -36,7 +36,8 @@ export function PulseSafetyTab({
   const [answerText, setAnswerText] = useState("");
   const [forceReveal, setForceReveal] = useState(false);
 
-  const todayQuestion = DAILY_PULSE_QUESTIONS[0];
+  const dayIndex = Math.floor(Date.now() / 86_400_000) % DAILY_PULSE_QUESTIONS.length;
+  const todayQuestion = DAILY_PULSE_QUESTIONS[dayIndex];
   const myPulse = pulses.find((p) => p.member_id === activeMember.id);
   const allSubmitted = pulses.length >= members.length;
   const isRevealed = allSubmitted || forceReveal;

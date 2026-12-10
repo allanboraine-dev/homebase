@@ -379,71 +379,61 @@ export default function HomeBasePage() {
 
   if (!isLaunched) {
     return (
-      <main className="min-h-screen relative overflow-hidden bg-gradient-to-br from-[#090E1A] via-[#0F2454] to-[#1D4ED8] text-white flex items-center justify-center p-4 sm:p-8">
-        {/* Ambient background glow */}
-        <div className="pointer-events-none absolute -top-28 -left-24 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 -right-24 w-96 h-96 rounded-full bg-amber-400/15 blur-3xl" />
-
-        <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Left: Simple & Strong Hero */}
-          <div className="lg:col-span-7 space-y-5 text-left">
-            <div className="space-y-2.5">
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-[1.08]">
-                Safe by day.
-                <span className="block bg-gradient-to-r from-sky-300 via-blue-200 to-amber-300 bg-clip-text text-transparent">
-                  Together by night.
-                </span>
-              </h1>
-              <p className="text-sm sm:text-base text-blue-100/85 max-w-lg leading-relaxed">
-                1-tap arrival pulses and silent SOS while everyone is out—dinner
-                voting, Table Lock, and Game Night when you&apos;re home.
+      <main className="min-h-screen bg-gradient-to-b from-[#1D4ED8] via-[#2563EB] to-[#EFF6FF] flex items-center justify-center p-4">
+        <div className="w-full max-w-[430px] bg-white rounded-[2.25rem] border-4 border-white/80 shadow-2xl overflow-hidden">
+          {/* Top Mobile-App Hero Header */}
+          <div className="bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#3B82F6] text-white px-6 pt-7 pb-6 text-center space-y-3">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg">
+              <ShieldCheck className="w-8 h-8 text-amber-300" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-black tracking-tight">HomeBase</h1>
+              <p className="text-sm font-bold text-amber-300">
+                Safe by day. Together by night.
               </p>
             </div>
 
-            <div className="rounded-3xl overflow-hidden border border-white/20 shadow-2xl aspect-[16/9] bg-slate-900">
-              <img
-                src="/images/hero-family-evening.jpg"
-                alt="South African family at home"
-                className="w-full h-full object-cover"
-              />
+            {/* Fun Interactive App Pill Strip */}
+            <div className="grid grid-cols-4 gap-1.5 pt-2">
+              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+                <div className="text-base">📍</div>
+                <div className="text-[10px] font-bold text-white/95">Pulse</div>
+              </div>
+              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+                <div className="text-base">🍔</div>
+                <div className="text-[10px] font-bold text-white/95">Dinner</div>
+              </div>
+              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+                <div className="text-base">🔒</div>
+                <div className="text-[10px] font-bold text-white/95">Lock</div>
+              </div>
+              <div className="rounded-2xl bg-white/15 border border-white/20 py-2 px-1 text-center">
+                <div className="text-base">🎮</div>
+                <div className="text-[10px] font-bold text-white/95">Games</div>
+              </div>
             </div>
           </div>
 
-          {/* Right: Action Console */}
-          <div className="lg:col-span-5">
-            <div className="w-full bg-white text-[#0F172A] rounded-3xl border border-blue-100/80 shadow-2xl p-6 space-y-5 text-center">
-              <div className="flex items-center justify-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#1D4ED8] flex items-center justify-center shadow-md">
-                  <ShieldCheck className="w-7 h-7 text-white" />
-                </div>
-                <div className="text-left">
-                  <h2 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
-                    HomeBase
-                  </h2>
-                  <p className="text-xs text-[#475569] font-medium">
-                    Boraine Tech (Pty) Ltd
-                  </p>
-                </div>
-              </div>
+          {/* Mobile App Action Body */}
+          <div className="p-6 space-y-4 text-center bg-white">
+            <button
+              type="button"
+              onClick={() => setIsLaunched(true)}
+              className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]"
+            >
+              <Sparkles className="w-4 h-4 shrink-0 text-amber-300" />
+              <span>
+                Launch Instant Demo Family (The Pandor / Boraine Household)
+              </span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setIsLaunched(true)}
-                className="w-full min-h-[52px] px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]"
-              >
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>
-                  Launch Instant Demo Family (The Pandor / Boraine Household)
-                </span>
-              </button>
-
-              <div className="relative flex py-1 items-center">
-                <div className="flex-grow border-t border-slate-200" />
-                <span className="flex-shrink mx-3 text-[11px] font-semibold text-[#475569] uppercase">
-                  or
-                </span>
-                <div className="flex-grow border-t border-slate-200" />
-              </div>
+            <div className="relative flex py-0.5 items-center">
+              <div className="flex-grow border-t border-slate-200" />
+              <span className="flex-shrink mx-3 text-[11px] font-semibold text-[#475569] uppercase">
+                or
+              </span>
+              <div className="flex-grow border-t border-slate-200" />
+            </div>
 
           {!showRegister && !showJoin ? (
             <div className="space-y-2.5">
@@ -585,7 +575,6 @@ export default function HomeBasePage() {
             Pre-populated with Kimberley, SA family status, ICE medical cards,
             Mzansi dinner deck, and 4 offline-ready family games.
           </div>
-            </div>
           </div>
         </div>
       </main>
